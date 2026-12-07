@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbitra · VCF Sessions</title>
+<style>
+:root{
+  --void:#05060f; --deep:#0a0d1f; --glass:rgba(18,22,48,.55); --edge:rgba(140,160,255,.18);
+  --plasma:#3cf0e0; --uv:#8a5cff; --solar:#ffb547; --rose:#ff5c8a;
+  --ink:#e8edff; --mute:#8b94bf; --ok:#4dffa6;
+  --nav-h:68px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--void);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#app{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;backdrop-filter:blur(14px);background:linear-gradient(to bottom,rgba(5,6,15,.85),rgba(5,6,15,0))}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.14em;font-size:15px}
+.brand i{width:26px;height:26px;border-radius:50%;background:conic-gradient(from 200deg,var(--plasma),var(--uv),var(--solar),var(--plasma));box-shadow:0 0 18px rgba(60,240,224,.55);position:relative}
+.brand i::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--void)}
+.hbtns{display:flex;gap:8px}
+.ib{width:36px;height:36px;border-radius:12px;border:1px solid var(--edge);background:var(--glass);color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:16px;position:relative}
+.ib b{position:absolute;top:-4px;right:-4px;background:var(--rose);font-size:10px;border-radius:9px;padding:1px 5px}
+main{flex:1;overflow-y:auto;padding:6px 16px calc(var(--nav-h) + 28px);perspective:1200px;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:30px;line-height:1.1;letter-spacing:-.02em}
+h2{font-size:19px;margin:22px 0 10px;letter-spacing:-.01em}
+p.sub{color:var(--mute);font-size:14px;line-height:1.5;margin-top:6px}
+.card{background:var(--glass);border:1px solid var(--edge);border-radius:20px;padding:16px;backdrop-filter:blur(18px);box-shadow:0 20px 50px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);transform-style:preserve-3d;transition:transform .25s ease,border-color .25s}
+.tilt:hover{border-color:rgba(60,240,224,.45)}
+.hero{padding:22px;border-radius:26px;background:linear-gradient(140deg,rgba(60,240,224,.16),rgba(138,92,255,.2) 60%,rgba(255,181,71,.1));border:1px solid rgba(160,180,255,.3);position:relative;overflow:hidden}
+.hero .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{border:0;border-radius:14px;padding:12px 18px;font-weight:650;font-size:14px;color:#04121a;background:linear-gradient(120deg,var(--plasma),#7ab8ff);cursor:pointer;box-shadow:0 8px 28px -8px rgba(60,240,224,.7);transition:transform .15s,box-shadow .15s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--glass);color:var(--ink);border:1px solid var(--edge);box-shadow:none}
+.btn.warm{background:linear-gradient(120deg,var(--solar),var(--rose));color:#1a0a05;box-shadow:0 8px 28px -8px rgba(255,120,80,.7)}
+.btn.sm{padding:9px 13px;font-size:13px;border-radius:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:380px){.grid2{grid-template-columns:1fr}}
+.meter{height:10px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:10px}
+.meter span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--plasma),var(--uv));box-shadow:0 0 14px rgba(60,240,224,.6);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid var(--edge);color:var(--mute);background:rgba(255,255,255,.03)}
+.tag.on{color:var(--plasma);border-color:rgba(60,240,224,.4)}
+.tag.gold{color:var(--solar);border-color:rgba(255,181,71,.45)}
+.stat{font-size:34px;font-weight:700;letter-spacing:-.03em}
+.sess h3{font-size:15px;margin-bottom:2px}
+.sess small{color:var(--mute);font-size:12px}
+.sess .acts{display:flex;gap:8px;margin-top:12px}
+.sess .acts .btn{flex:1}
+label{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+input,select{width:100%;background:rgba(5,8,22,.7);border:1px solid var(--edge);color:var(--ink);padding:13px 14px;border-radius:13px;font-size:15px;outline:none;font-family:inherit}
+input:focus,select:focus{border-color:var(--plasma);box-shadow:0 0 0 3px rgba(60,240,224,.18)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{padding:12px;border-radius:13px;border:1px solid var(--edge);background:rgba(5,8,22,.7);color:var(--mute);font-size:14px;cursor:pointer}
+.seg button.on{color:var(--ink);border-color:var(--plasma);background:rgba(60,240,224,.1)}
+.hint{font-size:12px;color:var(--mute);margin-top:5px}
+.hint.warn{color:var(--solar)}
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:space-around;align-items:center;background:rgba(8,10,26,.82);backdrop-filter:blur(22px);border-top:1px solid var(--edge);z-index:5}
+nav button{background:none;border:0;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;cursor:pointer;padding:8px 10px;position:relative;transition:color .2s}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--plasma)}
+nav button.on::before{content:"";position:absolute;top:-1px;left:25%;right:25%;height:2px;border-radius:2px;background:var(--plasma);box-shadow:0 0 12px var(--plasma)}
+.perk{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
+.perk:last-child{border:0}
+.perk em{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:rgba(77,255,166,.15);color:var(--ok)}
+.price{font-size:46px;font-weight:800;letter-spacing:-.04em;background:linear-gradient(120deg,var(--solar),var(--rose));-webkit-background-clip:text;background-clip:text;color:transparent}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 24px);transform:translateX(-50%) translateY(20px);background:rgba(18,22,48,.95);border:1px solid var(--plasma);padding:12px 18px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:20;max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.pill-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.pill-row::-webkit-scrollbar{display:none}
+.pill-row button{white-space:nowrap}
+.empty{text-align:center;color:var(--mute);padding:26px 10px;font-size:14px}
+.kv{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
+.kv:last-child{border:0}.kv span:first-child{color:var(--mute)}
+.fade{animation:in .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(14px) rotateX(8deg)}to{opacity:1;transform:none}}
+.lnk{color:var(--plasma);cursor:pointer;text-decoration:none}
+.btn:disabled{pointer-events:none}
+:focus-visible{outline:2px solid var(--plasma);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="app">
+  <header>
+    <div class="brand"><i></i>ORBITRA</div>
+    
+  </header>
+  <main id="view"><div class="wrap" id="page"></div></main>
+</div>
+<nav id="nav"></nav>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" accept=".vcf,text/vcard,text/x-vcard" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ---------- CONFIG: paste your Supabase keys here ---------- */
+const SUPABASE_URL='YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY='YOUR_SUPABASE_ANON_KEY';
+const configured=!SUPABASE_URL.startsWith('YOUR_')&&typeof supabase!=='undefined';
+const sb=configured?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+
+/* ---------- STATE ---------- */
+const S={tab:'home',user:null,profile:null,mine:[],pub:[],filter:'all',sess:null,members:[],authMode:'login',loading:true,recovery:false,pending:null,uploadFor:null,vis:'public',loaded:false};
+const COUNTRIES={'Any country':null,Nigeria:'234',Ghana:'233',Kenya:'254',Zimbabwe:'263',Zambia:'260','South Africa':'27',Uganda:'256',Tanzania:'255'};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+const daysLeft=d=>Math.max(0,Math.ceil((new Date(d)-Date.now())/864e5));
+const fmt=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3000)}
+const shareLink=id=>`${location.origin}${location.pathname}#s=${id}`;
+const m=location.hash.match(/s=([0-9a-fA-F-]{36})/); if(m)S.pending=m[1];
+
+/* ---------- ICONS / NAV ---------- */
+const IC={
+ home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>',
+ pub:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+ add:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+ me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>'
+};
+const TABS=[['home','Home','home'],['pub','Public','pub'],['create','Create','add'],['profile','Profile','me']];
+function renderNav(){$('#nav').innerHTML=TABS.map(([k,l,i])=>`<button class="${!S.sess&&S.tab===k?'on':''}" data-go="${k}" aria-label="${l}">${IC[i]}<span>${l}</span></button>`).join('')}
+
+/* ---------- DATA ---------- */
+async function loadProfile(){const {data}=await sb.from('profiles').select('*').eq('id',S.user.id).single();S.profile=data}
+async function loadMine(){const {data}=await sb.from('sessions').select('*').eq('owner_id',S.user.id).order('created_at',{ascending:false});S.mine=data||[]}
+async function loadPub(){const {data}=await sb.from('sessions').select('*').eq('visibility','public').eq('status','open').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);S.pub=data||[]}
+async function loadAll(){await loadProfile();await Promise.all([loadMine(),loadPub()]);S.loaded=true;
+  if(S.pending){const id=S.pending;S.pending=null;await openSession(id,true)}}
+async function loadMembers(){const {data}=await sb.from('contacts').select('id,name,phone').eq('session_id',S.sess.id).order('id',{ascending:false}).limit(200);S.members=data||[]}
+async function refreshLists(){await Promise.all([loadMine(),loadPub()])}
+async function openSession(id,silent){
+  const {data,error}=await sb.rpc('get_session',{p_id:id});
+  if(error||!data||!data.length){toast('Session not found');S.sess=null;if(!silent)render();return}
+  S.sess=data[0];S.members=[];
+  if(S.sess.owner_id===S.user.id)await loadMembers();
+  if(!silent)render(true);
+}
+
+/* ---------- VCF ---------- */
+function normalize(raw,dial){
+  const plus=raw.trim().startsWith('+');let d=raw.replace(/\D/g,'');
+  if(!plus){if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0')&&dial)d=dial+d.slice(1)}
+  return d;
+}
+function parseVcf(txt,dial){
+  txt=txt.replace(/\r?\n[ \t]/g,'');
+  return txt.split(/BEGIN:VCARD/i).slice(1).map(c=>{
+    const fn=(c.match(/^FN[^:\n]*:(.+)$/mi)||[])[1];
+    const tel=(c.match(/^TEL[^:\n]*:(.+)$/mi)||[])[1];
+    if(!tel)return null;
+    const ph=normalize(tel,dial);
+    return ph.length>=8&&ph.length<=15?{name:(fn||'Contact').trim(),phone:ph}:null;
+  }).filter(Boolean);
+}
+
+/* ---------- VIEWS ---------- */
+function sessionCard(s,mine){
+  const p=pct(s.member_count,s.target);
+  const st=s.status!=='open'?'Closed':daysLeft(s.expires_at)===0?'Expired':'';
+  return `<div class="card sess tilt fade">
+    <div class="row2"><h3>${esc(s.name)}</h3><span class="tag on">${s.member_count}/${s.target}</span></div>
+    <small>by ${esc(s.owner_name)} · ${fmt(s.created_at)}${s.country&&s.country!=='Any'?' · '+esc(s.country):''}${s.visibility==='private'?' · Private':''}${st?' · '+st:''}</small>
+    <div class="meter"><span style="width:${p}%"></span></div>
+    <div class="acts"><button class="btn sm" data-open="${s.id}">Open</button>${mine?`<button class="btn sm ghost" data-copy="${s.id}">Copy link</button>`:''}</div></div>`;
+}
+const V={
+setup(){return `<div class="card fade" style="margin-top:20px"><h1>Connect your backend</h1>
+  <p class="sub">1. Run supabase-schema.sql in your Supabase SQL editor.<br>2. Open this file in a code editor and paste your project URL and anon key at the top of the script (SUPABASE_URL and SUPABASE_ANON_KEY).<br>3. Reload. Login and signup will appear.</p></div>`},
+auth(){
+  const k=S.authMode;
+  return `<div style="text-align:center;margin-top:10px"><h1>${k==='signup'?'Create account':k==='forgot'?'Reset password':'Welcome back'}</h1>
+  <p class="sub">Free VCF sessions to grow your WhatsApp status views.</p></div>
+  <div class="card fade" style="margin-top:18px">
+  ${k==='signup'?`<label for="a-name">Name</label><input id="a-name" autocomplete="name" maxlength="30">
+  <label for="a-phone">Your WhatsApp number</label><input id="a-phone" type="tel" placeholder="+234…" autocomplete="tel">`:''}
+  <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email">
+  ${k!=='forgot'?`<label for="a-pw">Password</label><input id="a-pw" type="password" placeholder="At least 8 characters" autocomplete="${k==='signup'?'new-password':'current-password'}">`:''}
+  <button class="btn" id="a-go" style="width:100%;margin-top:20px">${k==='signup'?'Sign up':k==='forgot'?'Send reset link':'Log in'}</button>
+  <div class="row2" style="margin-top:16px;font-size:13px">
+   ${k==='login'?`<a data-auth="signup" class="lnk">Create account</a><a data-auth="forgot" class="lnk">Forgot password?</a>`:`<a data-auth="login" class="lnk">Back to log in</a><span></span>`}
+  </div></div>`;
+},
+recovery(){return `<h1 style="margin-top:10px">New password</h1><div class="card fade" style="margin-top:16px"><label for="r-pw">Choose a new password</label><input id="r-pw" type="password" placeholder="At least 8 characters" autocomplete="new-password"><button class="btn" id="r-go" style="width:100%;margin-top:20px">Save password</button></div>`},
+home(){
+  const total=S.mine.reduce((n,x)=>n+x.member_count,0);
+  return `<div class="hero fade"><span class="tag on">Welcome back</span>
+    <h1 style="margin-top:12px">${esc(S.profile?.name||'')}</h1>
+    <p class="sub">Collect contacts, swap files, grow your status views.</p>
+    <div class="row"><button class="btn" data-go="create">Create session</button><button class="btn ghost" data-go="pub">Browse sessions</button></div></div>
+  <div class="card tilt fade" style="margin-top:14px">
+    <div class="row2"><span class="tag on">Everything free</span><span class="tag">No limits</span></div>
+    <div class="row2" style="margin-top:16px"><span style="color:var(--mute);font-size:14px">Your sessions</span><span class="stat">${S.mine.length}</span></div>
+    <div class="row2" style="margin-top:6px"><span style="color:var(--mute);font-size:14px">Contacts collected</span><span class="stat">${total}</span></div></div>
+  <h2>Quick actions</h2>
+  <div class="grid2">${[['create','Create session','Start a new VCF session'],['create','Manage sessions','Edit, close or delete'],['pub','More sessions','Browse public sessions'],['profile','Profile','Your account']].map(([k,t,d])=>`<div class="card tilt fade" data-go="${k}" style="cursor:pointer"><h3 style="font-size:15px">${t}</h3><p class="sub" style="font-size:13px">${d}</p></div>`).join('')}</div>`;
+},
+pub(){
+  const f=S.filter;let list=S.pub;
+  if(f==='fast')list=list.filter(s=>pct(s.member_count,s.target)>=30);
+  if(f==='new')list=list.slice(0,5);
+  return `<h1>Public sessions</h1><p class="sub">${S.pub.length} live sessions. Upload your contacts, then download everyone else's.</p>
+  <div class="pill-row" style="margin:14px 0">${[['all','All'],['fast','Filling fast'],['new','Newest']].map(([k,l])=>`<button class="tag ${f===k?'on':''}" data-filter="${k}">${l}</button>`).join('')}</div>
+  <div style="display:grid;gap:12px">${list.map(s=>sessionCard(s,s.owner_id===S.user.id)).join('')||'<div class="empty">No sessions yet. Be the first to create one.</div>'}</div>`;
+},
+create(){
+  return `<h1>Create session</h1><p class="sub">Build a session, get a share link, start collecting contacts.</p>
+  <div class="card fade" style="margin-top:14px">
+   <p class="hint" style="margin:0 0 4px;color:var(--plasma)">Free for everyone. Create as many sessions as you want.</p>
+   <label for="c-name">Session name</label><input id="c-name" placeholder="Example: Lagos meetup" maxlength="60">
+   <div class="grid2"><div><label for="c-target">Target members</label><input id="c-target" type="number" value="100" min="10"></div>
+   <div><label for="c-days">Duration (days)</label><input id="c-days" type="number" value="7" min="1" max="365"></div></div>
+   <label for="c-wa">WhatsApp group link (optional)</label><input id="c-wa" placeholder="https://chat.whatsapp.com/…">
+   <label for="c-prefix">Name prefix (optional)</label><input id="c-prefix" placeholder="💙 🔱 ✅ ✨" maxlength="12">
+   <p class="hint">Added to the start of every exported contact name.</p>
+   <label>Visibility</label>
+   <div class="seg" id="vis"><button class="${S.vis==='public'?'on':''}" data-vis="public">Public</button><button class="${S.vis==='private'?'on':''}" data-vis="private">Private</button></div>
+   <p class="hint">Public sessions appear on the public page. Private ones are only reachable by their link.</p>
+   <label for="c-country">Target country (optional)</label>
+   <select id="c-country">${Object.keys(COUNTRIES).map(c=>`<option>${c}</option>`).join('')}</select>
+   <p class="hint">Only numbers from this country will be accepted.</p>
+   <button class="btn" style="width:100%;margin-top:20px" id="mk">Create session</button></div>
+  <h2>My sessions</h2>
+  <div style="display:grid;gap:12px">${S.mine.map(s=>sessionCard(s,true)).join('')||'<div class="empty">No sessions yet.</div>'}</div>`;
+},
+session(){
+  const s=S.sess,owner=s.owner_id===S.user.id,p=pct(s.member_count,s.target);
+  const dl=daysLeft(s.expires_at),open=s.status==='open'&&dl>0&&s.member_count<s.target;
+  const canDown=owner||s.my_count>0;
+  return `<button class="btn ghost sm" data-act="back">← Back</button>
+  <div class="card fade" style="margin-top:14px">
+    <div class="row2"><h1 style="font-size:24px">${esc(s.name)}</h1></div>
+    <small style="color:var(--mute)">by ${esc(s.owner_name)} · ${fmt(s.created_at)}</small>
+    <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+      <span class="tag ${open?'on':'gold'}">${s.status==='closed'?'Closed':dl===0?'Expired':s.member_count>=s.target?'Full':'Open'}</span>
+      <span class="tag">${s.visibility==='private'?'Private':'Public'}</span>
+      ${s.country!=='Any'?`<span class="tag">${esc(s.country)} only</span>`:''}
+      <span class="tag">${dl} days left</span></div>
+    <div class="row2" style="margin-top:18px"><span class="stat">${s.member_count}<span style="color:var(--mute);font-size:18px"> / ${s.target}</span></span><span class="tag on">${p}%</span></div>
+    <div class="meter"><span style="width:${p}%"></span></div>
+    <p class="hint" style="margin-top:10px">You contributed ${s.my_count} contact${s.my_count===1?'':'s'}.</p>
+    <div class="acts" style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn" style="flex:1" data-act="upload" ${open?'':'disabled'}>Upload VCF</button>
+      <button class="btn ghost" style="flex:1" data-act="download" ${canDown?'':'disabled'}>Download</button></div>
+    ${canDown?'':'<p class="hint warn">Upload your contacts to unlock the download.</p>'}
+    <div class="acts" style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn ghost sm" style="flex:1" data-copy="${s.id}">Copy link</button>
+      ${s.wa_link?`<a class="btn ghost sm" style="flex:1;text-align:center;text-decoration:none" href="${esc(s.wa_link)}" target="_blank" rel="noopener noreferrer">Join group</a>`:''}
+      ${owner?'':'<button class="btn ghost sm" style="flex:1" data-act="report">Report</button>'}</div>
+  </div>
+  ${owner?`<h2>Manage session</h2><div class="card">
+    <label for="e-name">Name</label><input id="e-name" value="${esc(s.name)}" maxlength="60">
+    <div class="grid2"><div><label for="e-target">Target</label><input id="e-target" type="number" value="${s.target}" min="10"></div>
+    <div><label for="e-prefix">Prefix</label><input id="e-prefix" value="${esc(s.prefix||'')}" maxlength="12"></div></div>
+    <label for="e-wa">WhatsApp group link</label><input id="e-wa" value="${esc(s.wa_link||'')}">
+    <div class="acts" style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1" data-act="save">Save</button>
+    <button class="btn ghost" style="flex:1" data-act="toggle">${s.status==='open'?'Close session':'Reopen'}</button></div>
+    <button class="btn ghost sm" style="width:100%;margin-top:10px;color:var(--rose)" data-act="delete">Delete session</button></div>
+  <h2>Members <span style="color:var(--mute);font-size:14px">(latest ${S.members.length})</span></h2>
+  <div class="card">${S.members.map(c=>`<div class="kv"><span>${esc(c.name)}</span><span>+${esc(c.phone)} <a class="lnk" data-rm="${c.id}" style="margin-left:8px;color:var(--rose)">remove</a></span></div>`).join('')||'<div class="empty">No contacts yet.</div>'}</div>`:''}`;
+},
+profile(){
+  const u=S.profile||{};
+  return `<h1>Profile</h1>
+  <div class="card fade" style="margin-top:14px">
+   <div class="row2" style="justify-content:flex-start;gap:14px"><div style="width:56px;height:56px;border-radius:18px;background:conic-gradient(from 160deg,var(--plasma),var(--uv),var(--plasma));display:grid;place-items:center;font-weight:800;color:#04121a">${esc((u.name||'U').slice(0,2).toUpperCase())}</div>
+   <div><h3>${esc(u.name)}</h3><small style="color:var(--mute)">${esc(S.user.email)}</small></div></div>
+   <div style="margin-top:14px"><span class="tag on">Free account</span> <span class="tag on">Email verified</span></div></div>
+  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Edit details</h3>
+   <label for="p-name">Name</label><input id="p-name" value="${esc(u.name)}" maxlength="30">
+   <label for="p-phone">WhatsApp number</label><input id="p-phone" type="tel" value="${esc(u.phone||'')}">
+   <button class="btn" style="width:100%;margin-top:16px" data-act="saveProfile">Save</button></div>
+  <div class="card" style="margin-top:12px"><div class="kv"><span>Sessions</span><span>${S.mine.length}</span></div>
+   <div class="kv"><span>Member since</span><span>${u.created_at?fmt(u.created_at):''}</span></div></div>
+  <button class="btn ghost" style="width:100%;margin-top:12px" data-act="logout">Log out</button>`;
+}};
+
+/* ---------- RENDER ---------- */
+function render(keep){
+  const nav=$('#nav');let html;
+  if(!configured){html=V.setup();nav.style.display='none'}
+  else if(S.loading){html='<div class="empty">Loading…</div>';nav.style.display='none'}
+  else if(S.recovery){html=V.recovery();nav.style.display='none'}
+  else if(!S.user){html=V.auth();nav.style.display='none'}
+  else{html=S.sess?V.session():V[S.tab]();nav.style.display='flex';renderNav()}
+  const v=$('#view'),top=v.scrollTop;
+  $('#page').innerHTML=html;
+  v.scrollTo({top:keep===true?top:0});
+  camTarget(S.user?(S.sess?'create':S.tab):'home');
+  bindTilt();
+  const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
+  on('#a-go',doAuth);on('#r-go',doRecover);on('#mk',doCreate);
+  document.querySelectorAll('#a-pw,#a-email').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')doAuth()});
+}
+async function guard(btn,fn){
+  if(btn){if(btn.disabled)return;btn.disabled=true}
+  try{await fn()}catch(e){toast(e.message||'Something went wrong')}
+  finally{if(btn)btn.disabled=false}
+}
+
+/* ---------- AUTH ---------- */
+async function doAuth(){
+  guard($('#a-go'),async()=>{
+    const email=$('#a-email').value.trim(),pw=$('#a-pw')?$('#a-pw').value:'',k=S.authMode;
+    if(!email){toast('Enter your email');return}
+    if(k==='forgot'){const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split('#')[0]});if(error)throw error;toast('Reset link sent. Check your email.');return}
+    if(pw.length<8){toast('Password must be at least 8 characters');return}
+    if(k==='signup'){
+      const name=$('#a-name').value.trim(),phone=$('#a-phone').value.trim();
+      if(!name){toast('Enter your name');return}
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{name,phone}}});
+      if(error)throw error;
+      if(!data.session){toast('Check your email to verify your account, then log in.');S.authMode='login';render()}
+    }else{
+      const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;
+    }
+  });
+}
+async function doRecover(){
+  guard($('#r-go'),async()=>{
+    const pw=$('#r-pw').value;if(pw.length<8){toast('Password must be at least 8 characters');return}
+    const {error}=await sb.auth.updateUser({password:pw});if(error)throw error;
+    S.recovery=false;toast('Password updated');render();
+  });
+}
+
+/* ---------- ACTIONS ---------- */
+async function doCreate(){
+  guard($('#mk'),async()=>{
+    const name=$('#c-name').value.trim();if(name.length<2){toast('Give your session a name');return}
+    const target=parseInt($('#c-target').value)||0;if(target<10){toast('Target must be at least 10');return}
+    const country=$('#c-country').value;
+    const row={owner_id:S.user.id,name,target,days:parseInt($('#c-days').value)||7,wa_link:$('#c-wa').value.trim()||null,prefix:$('#c-prefix').value.trim()||null,visibility:S.vis,country:COUNTRIES[country]?country:'Any',dial:COUNTRIES[country]||null};
+    const {data,error}=await sb.from('sessions').insert(row).select().single();
+    if(error)throw error;
+    await refreshLists();toast('Session created');await openSession(data.id);
+  });
+}
+async function doUpload(file){
+  const s=S.sess;if(!s||!file)return;
+  const list=parseVcf(await file.text(),s.dial);
+  if(!list.length){toast('No valid contacts found in that file');return}
+  let added=0;
+  try{
+    for(let i=0;i<list.length;i+=2000){
+      const {data,error}=await sb.rpc('upload_contacts',{p_session:s.id,p_contacts:list.slice(i,i+2000)});
+      if(error)throw error;added+=data.added;
+    }
+    toast(`${added} new contact${added===1?'':'s'} added (${list.length-added} skipped)`);
+  }catch(e){toast(added?`${added} added, then: ${e.message}`:e.message)}
+  await refreshLists();await openSession(s.id);
+}
+async function doDownload(){
+  const s=S.sess;let all=[],from=0;
+  while(true){
+    const {data,error}=await sb.rpc('download_session',{p_session:s.id}).range(from,from+999);
+    if(error)throw error;all.push(...data);if(data.length<1000)break;from+=1000;
+  }
+  if(!all.length){toast('No contacts in this session yet');return}
+  const pre=s.prefix?s.prefix+' ':'';
+  const out=all.map(c=>`BEGIN:VCARD\nVERSION:3.0\nFN:${pre}${c.name.replace(/[\r\n]/g,' ')}\nTEL;TYPE=CELL:+${c.phone}\nEND:VCARD`).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([out],{type:'text/vcard'}));
+  a.download=`${s.name.replace(/\W+/g,'_')}.vcf`;a.click();
+  toast(`${all.length} contacts downloaded`);
+}
+const ACT={
+  back(){S.sess=null;history.replaceState(null,'',location.pathname);render()},
+  upload(){$('#file').value='';$('#file').click()},
+  async download(b){guard(b,doDownload)},
+  async save(b){guard(b,async()=>{
+    const target=parseInt($('#e-target').value)||0;
+    if(target<S.sess.member_count){toast('Target cannot be below current members');return}
+    const {error}=await sb.from('sessions').update({name:$('#e-name').value.trim(),target,prefix:$('#e-prefix').value.trim()||null,wa_link:$('#e-wa').value.trim()||null}).eq('id',S.sess.id);
+    if(error)throw error;await refreshLists();await openSession(S.sess.id);toast('Saved')})},
+  async toggle(b){guard(b,async()=>{
+    const {error}=await sb.from('sessions').update({status:S.sess.status==='open'?'closed':'open'}).eq('id',S.sess.id);
+    if(error)throw error;await refreshLists();await openSession(S.sess.id)})},
+  async delete(b){if(!confirm('Delete this session and all its contacts? This cannot be undone.'))return;
+    guard(b,async()=>{const {error}=await sb.from('sessions').delete().eq('id',S.sess.id);if(error)throw error;
+      await refreshLists();S.sess=null;S.tab='create';toast('Session deleted');render()})},
+  async report(b){const r=prompt('Why are you reporting this session?');if(!r||r.trim().length<3)return;
+    guard(b,async()=>{const {error}=await sb.from('reports').insert({session_id:S.sess.id,reporter_id:S.user.id,reason:r.trim()});if(error)throw error;toast('Report sent. Thank you.')})},
+  async saveProfile(b){guard(b,async()=>{
+    const {error}=await sb.from('profiles').update({name:$('#p-name').value.trim()||'User',phone:$('#p-phone').value.trim()||null}).eq('id',S.user.id);
+    if(error)throw error;await loadProfile();toast('Profile updated');render(true)})},
+  async logout(){await sb.auth.signOut()}
+};
+
+/* ---------- EVENTS ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-go],[data-filter],[data-open],[data-copy],[data-auth],[data-act],[data-rm],[data-vis]');
+  if(!t)return;const d=t.dataset;
+  if(d.go){S.sess=null;S.tab=d.go;render()}
+  else if(d.filter){S.filter=d.filter;render()}
+  else if(d.auth){S.authMode=d.auth;render()}
+  else if(d.vis){S.vis=d.vis;[...$('#vis').children].forEach(x=>x.classList.toggle('on',x===t))}
+  else if(d.open){await openSession(d.open)}
+  else if(d.copy){const l=shareLink(d.copy);try{await navigator.clipboard.writeText(l);toast('Link copied')}catch{toast(l)}}
+  else if(d.rm){guard(null,async()=>{const {error}=await sb.from('contacts').delete().eq('id',d.rm);if(error)throw error;await refreshLists();await openSession(S.sess.id)})}
+  else if(d.act&&ACT[d.act])ACT[d.act](t);
+});
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)guard(null,()=>doUpload(f))};
+
+/* ---------- BOOT ---------- */
+function bindTilt(){
+  document.querySelectorAll('.tilt').forEach(el=>{
+    el.onpointermove=e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.transform=`rotateY(${x*8}deg) rotateX(${-y*8}deg) translateZ(6px)`};
+    el.onpointerleave=()=>el.style.transform='';
+  });
+}
+async function handleAuth(ev,sess){
+  if(ev==='TOKEN_REFRESHED')return;
+  if(ev==='PASSWORD_RECOVERY')S.recovery=true;
+  const uid=sess?.user?.id;
+  if(uid&&S.user&&S.user.id===uid&&S.loaded&&ev!=='PASSWORD_RECOVERY')return;
+  S.user=sess?.user||null;
+  if(S.user){S.loading=true;try{await loadAll()}catch(e){toast('Could not load your data')}}
+  else{S.profile=null;S.mine=[];S.pub=[];S.sess=null;S.loaded=false;S.tab='home'}
+  S.loading=false;render();
+}
+async function boot(){
+  render();
+  if(!configured){S.loading=false;render();return}
+  sb.auth.onAuthStateChange((ev,sess)=>{setTimeout(()=>handleAuth(ev,sess),0)});
+  const {data}=await sb.auth.getSession();
+  handleAuth('INIT',data.session);
+}
+
+/* ---------- 3D BACKGROUND ---------- */
+let scene,camera,renderer,globe,ring,camGoal={x:0,y:0,z:7.5},rotGoal=0,mouse={x:0,y:0};
+function initGL(){
+  try{
+    const cv=$('#gl');
+    renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x05060f,.055);
+    camera=new THREE.PerspectiveCamera(55,1,.1,100);camera.position.set(0,0,7.5);
+    globe=new THREE.Group();scene.add(globe);
+
+    // node sphere (Fibonacci)
+    const N=420,pos=[],col=[],pts=[];
+    const c1=new THREE.Color(0x3cf0e0),c2=new THREE.Color(0x8a5cff),c3=new THREE.Color(0xffb547);
+    for(let i=0;i<N;i++){
+      const y=1-(i/(N-1))*2,r=Math.sqrt(1-y*y),th=i*2.399963;
+      const R=2.6+(Math.random()-.5)*.35;
+      const p=new THREE.Vector3(Math.cos(th)*r*R,y*R,Math.sin(th)*r*R);pts.push(p);pos.push(p.x,p.y,p.z);
+      const c=Math.random()<.08?c3:c1.clone().lerp(c2,Math.random());col.push(c.r,c.g,c.b);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    globe.add(new THREE.Points(g,new THREE.PointsMaterial({size:.07,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending})));
+
+    // links
+    const lp=[];
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+      if(pts[i].distanceTo(pts[j])<.62&&lp.length<5200){lp.push(pts[i].x,pts[i].y,pts[i].z,pts[j].x,pts[j].y,pts[j].z)}
+    }
+    const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
+    globe.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x6a7dff,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false})));
+
+    // core glow
+    const core=new THREE.Mesh(new THREE.IcosahedronGeometry(1.1,2),new THREE.MeshBasicMaterial({color:0x8a5cff,wireframe:true,transparent:true,opacity:.22}));
+    globe.add(core);
+
+    // orbit rings
+    ring=new THREE.Group();scene.add(ring);
+    [3.4,4.1].forEach((rad,i)=>{
+      const m=new THREE.Mesh(new THREE.TorusGeometry(rad,.008,8,160),new THREE.MeshBasicMaterial({color:i?0xffb547:0x3cf0e0,transparent:true,opacity:.5}));
+      m.rotation.x=1.2+i*.5;m.rotation.y=i*.7;ring.add(m);
+      const dot=new THREE.Mesh(new THREE.SphereGeometry(.07,12,12),new THREE.MeshBasicMaterial({color:i?0xffb547:0x3cf0e0}));
+      dot.userData={rad,sp:.4+i*.25,ph:i*2};m.add(dot);
+    });
+
+    // dust
+    const dp=[];for(let i=0;i<500;i++)dp.push((Math.random()-.5)*40,(Math.random()-.5)*40,(Math.random()-.5)*40-5);
+    const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));
+    scene.add(new THREE.Points(dg,new THREE.PointsMaterial({size:.04,color:0x8b94bf,transparent:true,opacity:.5})));
+
+    const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
+    resize();addEventListener('resize',resize);
+    addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth-.5;mouse.y=e.clientY/innerHeight-.5});
+    if(window.DeviceOrientationEvent)addEventListener('deviceorientation',e=>{if(e.gamma!=null){mouse.x=Math.max(-.5,Math.min(.5,e.gamma/60));mouse.y=Math.max(-.5,Math.min(.5,(e.beta-45)/90))}});
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clock=new THREE.Clock();
+    (function loop(){
+      requestAnimationFrame(loop);
+      const t=clock.getElapsedTime();
+      globe.rotation.y+=reduce?0:.0016;
+      globe.rotation.y+= (rotGoal-globe.rotation.y%(Math.PI*2))*0;
+      globe.rotation.x+=((mouse.y*.6)-globe.rotation.x)*.04;
+      camera.position.x+=((camGoal.x+mouse.x*1.2)-camera.position.x)*.05;
+      camera.position.y+=((camGoal.y-mouse.y*1.0)-camera.position.y)*.05;
+      camera.position.z+=(camGoal.z-camera.position.z)*.05;
+      camera.lookAt(0,0,0);
+      ring.rotation.z=reduce?0:t*.08;
+      ring.children.forEach(m=>{const d=m.children[0],a=t*d.userData.sp+d.userData.ph;d.position.set(Math.cos(a)*d.userData.rad,Math.sin(a)*d.userData.rad,0)});
+      renderer.render(scene,camera);
+    })();
+  }catch(err){
+    document.body.style.background='radial-gradient(circle at 50% 30%,#1a1450,#05060f 70%)';
+  }
+}
+function camTarget(tab){
+  const m={home:{x:0,y:0,z:7.5},pub:{x:-2.2,y:.6,z:6},create:{x:2.2,y:-.4,z:5.6},profile:{x:-1.4,y:-1,z:5.2}};
+  camGoal=m[tab]||m.home;
+}
+
+initGL();boot();
+</script>
+</body>
+</html>
