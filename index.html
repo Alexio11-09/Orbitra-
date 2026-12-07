@@ -95,7 +95,6 @@ nav button.on::before{content:"";position:absolute;top:-1px;left:25%;right:25%;h
 </div>
 <nav id="nav"></nav>
 <div class="toast" id="toast"></div>
-<input type="file" id="file" accept=".vcf,text/vcard,text/x-vcard" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -224,9 +223,9 @@ create(){
    <label>Visibility</label>
    <div class="seg" id="vis"><button class="${S.vis==='public'?'on':''}" data-vis="public">Public</button><button class="${S.vis==='private'?'on':''}" data-vis="private">Private</button></div>
    <p class="hint">Public sessions appear on the public page. Private ones are only reachable by their link.</p>
-   <label for="c-country">Target country (optional)</label>
+   <label for="c-country">Your country (optional)</label>
    <select id="c-country">${Object.keys(COUNTRIES).map(c=>`<option>${c}</option>`).join('')}</select>
-   <p class="hint">Only numbers from this country will be accepted.</p>
+   <p class="hint">Shows where you are from. Anyone from any country can still join.</p>
    <button class="btn" style="width:100%;margin-top:20px" id="mk">Create session</button></div>
   <h2>My sessions</h2>
   <div style="display:grid;gap:12px">${S.mine.map(s=>sessionCard(s,true)).join('')||'<div class="empty">No sessions yet.</div>'}</div>`;
@@ -238,12 +237,12 @@ session(){
   const ring=(val,max,label,sub,color)=>{const r=34,c=2*Math.PI*r,off=c*(1-(max?Math.min(1,val/max):0));
     return `<div class="card" style="padding:14px 6px;text-align:center"><div style="position:relative;width:84px;height:84px;margin:0 auto"><svg viewBox="0 0 84 84" width="84" height="84" style="transform:rotate(-90deg)"><circle cx="42" cy="42" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="filter:drop-shadow(0 0 6px ${color});transition:stroke-dashoffset 1s"/></svg><div style="position:absolute;inset:0;display:grid;place-items:center"><div><b style="font-size:17px">${val}</b><div style="font-size:9px;color:var(--mute);letter-spacing:.08em">${sub}</div></div></div></div><div style="margin-top:8px;font-size:13px;font-weight:600">${label}</div></div>`};
   const myDial=Object.values(COUNTRIES).find(d=>d&&(S.profile?.phone||'').replace(/\D/g,'').startsWith(d));
-  const selDial=s.dial||myDial||'234';
+  const selDial=myDial||s.dial||'234';
   const status=s.status==='closed'?'This session is closed.':dl===0?'This session has expired.':rem===0?'This session is full.':'';
   return `<button class="btn ghost sm" data-act="back">← Back</button>
   <div class="row2" style="justify-content:flex-start;gap:12px;margin-top:14px">
     <div style="width:42px;height:42px;border-radius:14px;background:conic-gradient(from 160deg,var(--plasma),var(--uv),var(--plasma));display:grid;place-items:center;font-weight:800;color:#04121a">${esc(s.name.slice(0,2).toUpperCase())}</div>
-    <div><h3 style="font-size:17px">${esc(s.name)}</h3><small style="color:var(--mute)">${s.visibility==='private'?'Private':'Public'} upload page · by ${esc(s.owner_name)} · ${dl} days left</small></div></div>
+    <div><h3 style="font-size:17px">${esc(s.name)}</h3><small style="color:var(--mute)">${s.visibility==='private'?'Private':'Public'} upload page · by ${esc(s.owner_name)}${s.country&&s.country!=='Any'?' · from '+esc(s.country):''} · ${dl} days left</small></div></div>
   ${s.prefix?`<div class="card" style="margin-top:14px;padding:12px 14px"><b style="color:var(--plasma);font-size:13px"># Prefix active</b><p class="sub" style="margin-top:4px;font-size:13px">Every exported contact name will begin with ${esc(s.prefix)}</p></div>`:''}
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">
     ${ring(s.target,s.target,'Target','TARGET','#3cf0e0')}${ring(s.member_count,s.target,'Current','CURRENT','#7ab8ff')}${ring(rem,s.target,'Remaining','REMAINING','#ffb547')}</div>
@@ -255,11 +254,10 @@ session(){
     <label for="u-name">Full name</label><input id="u-name" placeholder="Enter full name" maxlength="60" autocomplete="name">
     <label for="u-email">Email (optional)</label><input id="u-email" type="email" placeholder="Optional email address" maxlength="120">
     <label for="u-dial">Country code / country</label>
-    <select id="u-dial" ${s.dial?'disabled':''}>${Object.entries(COUNTRIES).filter(([,d])=>d).map(([n,d])=>`<option value="${d}" ${d===selDial?'selected':''}>${n} (+${d})</option>`).join('')}</select>
+    <select id="u-dial">${Object.entries(COUNTRIES).filter(([,d])=>d).map(([n,d])=>`<option value="${d}" ${d===selDial?'selected':''}>${n} (+${d})</option>`).join('')}</select>
     <label for="u-phone">Phone number</label><input id="u-phone" type="tel" inputmode="numeric" placeholder="e.g. 8012345678" autocomplete="tel-national">
     <p class="hint">Type only the remaining digits, without the country code.</p>
-    <button class="btn" style="width:100%;margin-top:18px" data-act="addContact">Upload contact →</button>
-    <button class="btn ghost sm" style="width:100%;margin-top:10px" data-act="import">Have a .vcf file? Import it instead</button>`
+    <button class="btn" style="width:100%;margin-top:18px" data-act="addContact">Upload contact →</button>`
     :`<p class="sub" style="margin:0;color:var(--solar)">${status}</p>`}
   </div>
   <div class="card" style="margin-top:12px">
@@ -390,11 +388,10 @@ async function doDownload(){
 }
 const ACT={
   back(){S.sess=null;history.replaceState(null,'',location.pathname);render()},
-  import(){$('#file').value='';$('#file').click()},
   async share(){const l=shareLink(S.sess.id);if(navigator.share){try{await navigator.share({title:S.sess.name,text:'Join this VCF session to boost your WhatsApp status views',url:l});return}catch{}}try{await navigator.clipboard.writeText(l);toast('Link copied')}catch{toast(l)}},
   async addContact(b){guard(b,async()=>{
     const s=S.sess,name=$('#u-name').value.trim(),email=$('#u-email').value.trim();
-    const dial=s.dial||$('#u-dial').value,digits=$('#u-phone').value.replace(/\D/g,'').replace(/^0+/,'');
+    const dial=$('#u-dial').value,digits=$('#u-phone').value.replace(/\D/g,'').replace(/^0+/,'');
     if(!name){toast('Enter your full name');return}
     if(email&&!/^\S+@\S+\.\S+$/.test(email)){toast('That email does not look right');return}
     const full=dial+digits;
@@ -437,7 +434,6 @@ document.addEventListener('click',async e=>{
   else if(d.rm){guard(null,async()=>{const {error}=await sb.from('contacts').delete().eq('id',d.rm);if(error)throw error;await refreshLists();await openSession(S.sess.id)})}
   else if(d.act&&ACT[d.act])ACT[d.act](t);
 });
-$('#file').onchange=e=>{const f=e.target.files[0];if(f)guard(null,()=>doUpload(f))};
 
 /* ---------- BOOT ---------- */
 function bindTilt(){
