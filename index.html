@@ -78,6 +78,17 @@ nav button.on::before{content:"";position:absolute;top:-1px;left:25%;right:25%;h
 .kv:last-child{border:0}.kv span:first-child{color:var(--mute)}
 .fade{animation:in .5s cubic-bezier(.2,.8,.2,1)}
 @keyframes in{from{opacity:0;transform:translateY(14px) rotateX(8deg)}to{opacity:1;transform:none}}
+
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(3,4,12,.72);backdrop-filter:blur(10px);animation:fadeIn .4s}
+.mcard{width:100%;max-width:380px;text-align:center;padding:26px 22px;border-radius:28px;background:linear-gradient(160deg,rgba(37,211,102,.14),rgba(18,22,48,.92) 45%,rgba(138,92,255,.16));border:1px solid rgba(37,211,102,.35);box-shadow:0 30px 80px -20px rgba(37,211,102,.35);animation:pop .55s cubic-bezier(.2,1.2,.3,1)}
+.orbs{position:relative;width:96px;height:96px;margin:0 auto 14px;display:grid;place-items:center;font-size:34px}
+.orbs i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:#25d366;animation:spin 3s linear infinite}
+.orbs i:nth-child(2){inset:10px;border-top-color:var(--plasma);animation-duration:2.2s;animation-direction:reverse}
+.orbs i:nth-child(3){inset:20px;border-top-color:var(--solar);animation-duration:1.6s}
+.btn.wa{display:block;text-align:center;text-decoration:none;background:linear-gradient(120deg,#25d366,#12a150);color:#04180c;box-shadow:0 10px 30px -8px rgba(37,211,102,.7)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateY(30px)}to{opacity:1;transform:none}}
 .lnk{color:var(--plasma);cursor:pointer;text-decoration:none}
 .btn:disabled{pointer-events:none}
 :focus-visible{outline:2px solid var(--plasma);outline-offset:2px}
@@ -89,126 +100,154 @@ nav button.on::before{content:"";position:absolute;top:-1px;left:25%;right:25%;h
 <div id="app">
   <header>
     <div class="brand"><i></i>ORBITRA</div>
-    
+    <div class="hbtns" id="hav"></div>
   </header>
   <main id="view"><div class="wrap" id="page"></div></main>
 </div>
 <nav id="nav"></nav>
 <div class="toast" id="toast"></div>
+<div id="modal-root"></div>
+<input type="file" id="avfile" accept="image/*" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* ---------- CONFIG: paste your Supabase keys here ---------- */
+/* ---------- CONFIG ---------- */
 const SUPABASE_URL='https://ulabaetkzbcsnmapdetf.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_ThV2r-3A-sNSKLYhQowN6A_tQJVOf-A';
+const CHANNEL='https://whatsapp.com/channel/0029Vb981BSA2pLB5lnwu72x';
 const configured=!SUPABASE_URL.startsWith('YOUR_')&&typeof supabase!=='undefined';
 const sb=configured?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 
-/* ---------- STATE ---------- */
-const S={tab:'home',user:null,profile:null,mine:[],pub:[],filter:'all',sess:null,members:[],authMode:'login',loading:true,recovery:false,pending:null,uploadFor:null,vis:'public',loaded:false};
-const COUNTRIES={'Any country':null,Nigeria:'234',Ghana:'233',Kenya:'254',Zimbabwe:'263',Zambia:'260','South Africa':'27',Uganda:'256',Tanzania:'255',Cameroon:'237',Ethiopia:'251',Rwanda:'250',Malawi:'265',Botswana:'267',Mozambique:'258','United Kingdom':'44','United States':'1',India:'91',Pakistan:'92'};
+/* ---------- HELPERS ---------- */
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const ss={get:k=>{try{return sessionStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch{}}};
+let VID=ls.get('orb_vid');if(!VID){VID=(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());ls.set('orb_vid',VID)}
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+const nf=n=>Number(n||0).toLocaleString();
 const daysLeft=d=>Math.max(0,Math.ceil((new Date(d)-Date.now())/864e5));
 const fmt=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3000)}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3200)}
 const shareLink=id=>`${location.origin}${location.pathname}#s=${id}`;
-const m=location.hash.match(/s=([0-9a-fA-F-]{36})/); if(m)S.pending=m[1];
+const COUNTRIES={'Any country':null,Nigeria:'234',Ghana:'233',Kenya:'254',Zimbabwe:'263',Zambia:'260','South Africa':'27',Uganda:'256',Tanzania:'255',Cameroon:'237',Ethiopia:'251',Rwanda:'250',Malawi:'265',Botswana:'267',Mozambique:'258','United Kingdom':'44','United States':'1',India:'91',Pakistan:'92'};
+
+/* ---------- STATE ---------- */
+const S={tab:'home',user:null,profile:null,mine:[],pub:[],filter:'all',sess:null,sstats:null,members:[],authMode:'login',loading:true,recovery:false,pending:null,vis:'public',loaded:false,
+  ov:null,ann:null,pstats:null,editing:false,admin:{tab:'overview',stats:null,sessions:[],users:[],reports:[],ann:[],loading:false}};
+const mt=location.hash.match(/s=([0-9a-fA-F-]{36})/);if(mt)S.pending=mt[1];
+const isAdmin=()=>!!(S.profile&&S.profile.is_admin);
+const canManage=s=>s.owner_id===S.user.id||isAdmin();
 
 /* ---------- ICONS / NAV ---------- */
 const IC={
  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>',
  pub:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
  add:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
- me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>'
+ me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+ admin:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>'
 };
-const TABS=[['home','Home','home'],['pub','Public','pub'],['create','Create','add'],['profile','Profile','me']];
-function renderNav(){$('#nav').innerHTML=TABS.map(([k,l,i])=>`<button class="${!S.sess&&S.tab===k?'on':''}" data-go="${k}" aria-label="${l}">${IC[i]}<span>${l}</span></button>`).join('')}
+function renderNav(){
+  const T=[...(isAdmin()?[['admin','Admin','admin']]:[]),['home','Home','home'],['pub','Public','pub'],['create','Create','add'],['profile','Profile','me']];
+  $('#nav').innerHTML=T.map(([k,l,i])=>`<button class="${!S.sess&&S.tab===k?'on':''}" data-go="${k}" aria-label="${l}">${IC[i]}<span>${l}</span></button>`).join('');
+}
+const avatar=(p,size=40,r=14)=>p&&p.avatar_url
+  ?`<img src="${esc(p.avatar_url)}" alt="" style="width:${size}px;height:${size}px;border-radius:${r}px;object-fit:cover;display:block">`
+  :`<div style="width:${size}px;height:${size}px;border-radius:${r}px;background:conic-gradient(from 160deg,var(--plasma),var(--uv),var(--plasma));display:grid;place-items:center;font-weight:800;color:#04121a;font-size:${Math.round(size*.38)}px">${esc((p&&p.name||'U').slice(0,2).toUpperCase())}</div>`;
 
 /* ---------- DATA ---------- */
 async function loadProfile(){const {data}=await sb.from('profiles').select('*').eq('id',S.user.id).single();S.profile=data}
 async function loadMine(){const {data}=await sb.from('sessions').select('*').eq('owner_id',S.user.id).order('created_at',{ascending:false});S.mine=data||[]}
-async function loadPub(){const {data}=await sb.from('sessions').select('*').eq('visibility','public').eq('status','open').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);S.pub=data||[]}
-async function loadAll(){await loadProfile();await Promise.all([loadMine(),loadPub()]);S.loaded=true;
-  if(S.pending){const id=S.pending;S.pending=null;await openSession(id,true)}}
+async function loadPub(){const {data}=await sb.from('sessions').select('*').eq('visibility','public').eq('status','open').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);S.pub=(data||[]).sort((a,b)=>(b.featured?1:0)-(a.featured?1:0))}
+async function loadOverview(){const {data}=await sb.rpc('my_overview');S.ov=data}
+async function loadAnn(){const {data}=await sb.from('announcements').select('*').order('id',{ascending:false}).limit(1);S.ann=data&&data[0]||null}
+async function loadPStats(){const {data}=await sb.rpc('public_stats');S.pstats=data}
+async function loadAll(){
+  await loadProfile();
+  await Promise.all([loadMine(),loadPub(),loadOverview(),loadAnn(),loadPStats()]);
+  S.loaded=true;
+  if(isAdmin()&&!S.pending&&S.tab==='home'){S.tab='admin';S.admin.loading=true;loadAdmin().then(()=>render(true))}
+  if(S.pending){const id=S.pending;S.pending=null;await openSession(id,true)}
+}
+async function refreshLists(){await Promise.all([loadMine(),loadPub(),loadOverview()])}
 async function loadMembers(){const {data}=await sb.from('contacts').select('id,name,phone').eq('session_id',S.sess.id).order('id',{ascending:false}).limit(200);S.members=data||[]}
-async function refreshLists(){await Promise.all([loadMine(),loadPub()])}
 async function openSession(id,silent){
   const {data,error}=await sb.rpc('get_session',{p_id:id});
   if(error||!data||!data.length){toast('Session not found');S.sess=null;if(!silent)render();return}
-  S.sess=data[0];S.members=[];
-  if(S.sess.owner_id===S.user.id)await loadMembers();
+  S.sess=data[0];S.members=[];S.sstats=null;
+  sb.rpc('track_session_view',{p_session:id,p_vid:VID}).then(()=>{},()=>{});
+  if(canManage(S.sess)){
+    const [,st]=await Promise.all([loadMembers(),sb.rpc('session_stats',{p_session:id})]);
+    S.sstats=st.data||null;
+  }
   if(!silent)render(true);
 }
 
-/* ---------- VCF ---------- */
-function normalize(raw,dial){
-  const plus=raw.trim().startsWith('+');let d=raw.replace(/\D/g,'');
-  if(!plus){if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0')&&dial)d=dial+d.slice(1)}
-  return d;
+/* ---------- CHARTS ---------- */
+function bars(arr,color,label,tag){
+  arr=arr&&arr.length?arr:Array(14).fill(0);
+  const max=Math.max(1,...arr),w=280/arr.length;
+  return `<div class="card fade" style="margin-top:12px"><div class="row2"><b style="font-size:14px">${label}</b><span class="tag">${tag||'14 days'}</span></div>
+  <svg viewBox="0 0 280 90" style="width:100%;margin-top:10px" role="img" aria-label="${esc(label)}">${arr.map((v,i)=>{const h=Math.max(2,v/max*70);return `<rect x="${(i*w+3).toFixed(1)}" y="${80-h}" width="${(w-6).toFixed(1)}" height="${h}" rx="4" fill="${color}" opacity="${(.35+.65*(i+1)/arr.length).toFixed(2)}" style="filter:drop-shadow(0 0 5px ${color})"/>`}).join('')}<line x1="0" y1="81" x2="280" y2="81" stroke="rgba(255,255,255,.12)"/></svg></div>`;
 }
-function parseVcf(txt,dial){
-  txt=txt.replace(/\r?\n[ \t]/g,'');
-  return txt.split(/BEGIN:VCARD/i).slice(1).map(c=>{
-    const fn=(c.match(/^FN[^:\n]*:(.+)$/mi)||[])[1];
-    const tel=(c.match(/^TEL[^:\n]*:(.+)$/mi)||[])[1];
-    const em=(c.match(/^EMAIL[^:\n]*:(.+)$/mi)||[])[1];
-    if(!tel)return null;
-    const ph=normalize(tel,dial);
-    return ph.length>=8&&ph.length<=15?{name:(fn||'Contact').trim(),phone:ph,email:em?em.trim():null}:null;
-  }).filter(Boolean);
-}
+const stat=(l,v,c)=>`<div class="card tilt fade" style="padding:14px"><div style="color:var(--mute);font-size:12px">${l}</div><div class="stat" style="font-size:28px;color:${c||'var(--ink)'}">${nf(v)}</div></div>`;
 
 /* ---------- VIEWS ---------- */
 function sessionCard(s,mine){
   const p=pct(s.member_count,s.target);
   const st=s.status!=='open'?'Closed':daysLeft(s.expires_at)===0?'Expired':'';
   return `<div class="card sess tilt fade">
-    <div class="row2"><h3>${esc(s.name)}</h3><span class="tag on">${s.member_count}/${s.target}</span></div>
-    <small>by ${esc(s.owner_name)} · ${fmt(s.created_at)}${s.country&&s.country!=='Any'?' · '+esc(s.country):''}${s.visibility==='private'?' · Private':''}${st?' · '+st:''}</small>
+    <div class="row2"><h3>${s.featured?'<span title="Featured by Orbitra" style="color:var(--solar)">★</span> ':''}${esc(s.name)}</h3><span class="tag on">${s.member_count}/${s.target}</span></div>
+    <small>by ${esc(s.owner_name)} · ${fmt(s.created_at)}${s.country&&s.country!=='Any'?' · from '+esc(s.country):''}${s.visibility==='private'?' · Private':''}${st?' · '+st:''}</small>
     <div class="meter"><span style="width:${p}%"></span></div>
     <div class="acts"><button class="btn sm" data-open="${s.id}">Open</button>${mine?`<button class="btn sm ghost" data-copy="${s.id}">Copy link</button>`:''}</div></div>`;
 }
+const trustRow=()=>S.pstats?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px">
+  ${[['Sessions',S.pstats.sessions],['Contacts shared',S.pstats.contacts],['Members',S.pstats.members]].map(([l,v])=>`<div class="card" style="padding:10px 6px;text-align:center"><div style="font-weight:800;font-size:18px;color:var(--plasma)">${nf(v)}</div><div style="font-size:11px;color:var(--mute)">${l}</div></div>`).join('')}</div>`:'';
+
 const V={
-setup(){return `<div class="card fade" style="margin-top:20px"><h1>Connect your backend</h1>
-  <p class="sub">1. Run supabase-schema.sql in your Supabase SQL editor.<br>2. Open this file in a code editor and paste your project URL and anon key at the top of the script (SUPABASE_URL and SUPABASE_ANON_KEY).<br>3. Reload. Login and signup will appear.</p></div>`},
+setup(){return `<div class="card fade" style="margin-top:20px"><h1>Connect your backend</h1><p class="sub">Add your Supabase URL and key at the top of the script, then reload.</p></div>`},
 auth(){
   const k=S.authMode;
   return `<div style="text-align:center;margin-top:10px"><h1>${k==='signup'?'Create account':k==='forgot'?'Reset password':'Welcome back'}</h1>
   <p class="sub">Free VCF sessions to grow your WhatsApp status views.</p></div>
   <div class="card fade" style="margin-top:18px">
-  ${k==='signup'?`<label for="a-name">Name</label><input id="a-name" autocomplete="name" maxlength="30">
-  <label for="a-phone">Your WhatsApp number</label><input id="a-phone" type="tel" placeholder="+234…" autocomplete="tel">`:''}
+  ${k==='signup'?`<label for="a-name">Name</label><input id="a-name" autocomplete="name" maxlength="30">`:''}
   <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email">
   ${k!=='forgot'?`<label for="a-pw">Password</label><input id="a-pw" type="password" placeholder="At least 8 characters" autocomplete="${k==='signup'?'new-password':'current-password'}">`:''}
   <button class="btn" id="a-go" style="width:100%;margin-top:20px">${k==='signup'?'Sign up':k==='forgot'?'Send reset link':'Log in'}</button>
   <div class="row2" style="margin-top:16px;font-size:13px">
-   ${k==='login'?`<a data-auth="signup" class="lnk">Create account</a><a data-auth="forgot" class="lnk">Forgot password?</a>`:`<a data-auth="login" class="lnk">Back to log in</a><span></span>`}
-  </div></div>`;
+   ${k==='login'?`<a data-auth="signup" class="lnk">Create account</a><a data-auth="forgot" class="lnk">Forgot password?</a>`:`<a data-auth="login" class="lnk">Back to log in</a><span></span>`}</div></div>
+  ${trustRow()}
+  <div class="card" style="margin-top:12px;font-size:13px;color:var(--mute);line-height:1.6">🔒 Your number is only ever shared inside sessions you join, and only with people who contributed to that same session.</div>`;
 },
 recovery(){return `<h1 style="margin-top:10px">New password</h1><div class="card fade" style="margin-top:16px"><label for="r-pw">Choose a new password</label><input id="r-pw" type="password" placeholder="At least 8 characters" autocomplete="new-password"><button class="btn" id="r-go" style="width:100%;margin-top:20px">Save password</button></div>`},
 home(){
-  const total=S.mine.reduce((n,x)=>n+x.member_count,0);
-  return `<div class="hero fade"><span class="tag on">Welcome back</span>
+  const o=S.ov||{sessions:0,contacts:0,views:0,contributors:0,series:[]};
+  const showAnn=S.ann&&ss.get('orb_ann')!==String(S.ann.id);
+  return `${showAnn?`<div class="card fade" style="margin-bottom:12px;border-color:rgba(255,181,71,.5);display:flex;gap:10px;align-items:flex-start"><span>📣</span><div style="flex:1;font-size:14px;line-height:1.5">${esc(S.ann.text)}</div><a class="lnk" data-act="dismissAnn" style="color:var(--mute)">✕</a></div>`:''}
+  <div class="hero fade"><span class="tag on">${isAdmin()?'Member view':'Welcome back'}</span>
     <h1 style="margin-top:12px">${esc(S.profile?.name||'')}</h1>
     <p class="sub">Collect contacts, swap files, grow your status views.</p>
     <div class="row"><button class="btn" data-go="create">Create session</button><button class="btn ghost" data-go="pub">Browse sessions</button></div></div>
-  <div class="card tilt fade" style="margin-top:14px">
-    <div class="row2"><span class="tag on">Everything free</span><span class="tag">No limits</span></div>
-    <div class="row2" style="margin-top:16px"><span style="color:var(--mute);font-size:14px">Your sessions</span><span class="stat">${S.mine.length}</span></div>
-    <div class="row2" style="margin-top:6px"><span style="color:var(--mute);font-size:14px">Contacts collected</span><span class="stat">${total}</span></div></div>
-  <h2>Quick actions</h2>
-  <div class="grid2">${[['create','Create session','Start a new VCF session'],['create','Manage sessions','Edit, close or delete'],['pub','More sessions','Browse public sessions'],['profile','Profile','Your account']].map(([k,t,d])=>`<div class="card tilt fade" data-go="${k}" style="cursor:pointer"><h3 style="font-size:15px">${t}</h3><p class="sub" style="font-size:13px">${d}</p></div>`).join('')}</div>`;
+  <h2>Your performance</h2>
+  <div class="grid2">${stat('Sessions',o.sessions)}${stat('Contacts collected',o.contacts,'var(--plasma)')}${stat('Session views',o.views)}${stat('Contributors',o.contributors,'var(--solar)')}</div>
+  ${bars(o.series,'#3cf0e0','Contacts collected')}
+  <h2>Live on Orbitra</h2>${trustRow()}
+  <div class="card" style="margin-top:14px"><b style="font-size:15px">How it works</b>
+   <div class="perk"><em>1</em>Create a session or join a public one</div>
+   <div class="perk"><em>2</em>Upload your contact. Everyone does the same</div>
+   <div class="perk"><em>3</em>When it is full, contributors download the VCF and save it</div></div>`;
 },
 pub(){
   const f=S.filter;let list=S.pub;
+  if(f==='featured')list=list.filter(s=>s.featured);
   if(f==='fast')list=list.filter(s=>pct(s.member_count,s.target)>=30);
-  if(f==='new')list=list.slice(0,5);
-  return `<h1>Public sessions</h1><p class="sub">${S.pub.length} live sessions. Upload your contacts, then download everyone else's.</p>
-  <div class="pill-row" style="margin:14px 0">${[['all','All'],['fast','Filling fast'],['new','Newest']].map(([k,l])=>`<button class="tag ${f===k?'on':''}" data-filter="${k}">${l}</button>`).join('')}</div>
-  <div style="display:grid;gap:12px">${list.map(s=>sessionCard(s,s.owner_id===S.user.id)).join('')||'<div class="empty">No sessions yet. Be the first to create one.</div>'}</div>`;
+  if(f==='new')list=[...list].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,5);
+  return `<h1>Public sessions</h1><p class="sub">${S.pub.length} live sessions. Upload your contact, then download the VCF when the session fills.</p>
+  <div class="pill-row" style="margin:14px 0">${[['all','All'],['featured','★ Featured'],['fast','Filling fast'],['new','Newest']].map(([k,l])=>`<button class="tag ${f===k?'on':''}" data-filter="${k}">${l}</button>`).join('')}</div>
+  <div style="display:grid;gap:12px">${list.map(s=>sessionCard(s,s.owner_id===S.user.id)).join('')||'<div class="empty">No sessions here yet.</div>'}</div>`;
 },
 create(){
   return `<h1>Create session</h1><p class="sub">Build a session, get a share link, start collecting contacts.</p>
@@ -231,18 +270,19 @@ create(){
   <div style="display:grid;gap:12px">${S.mine.map(s=>sessionCard(s,true)).join('')||'<div class="empty">No sessions yet.</div>'}</div>`;
 },
 session(){
-  const s=S.sess,owner=s.owner_id===S.user.id,rem=Math.max(0,s.target-s.member_count);
-  const dl=daysLeft(s.expires_at),open=s.status==='open'&&dl>0&&rem>0;
-  const canDown=owner||s.my_count>0;
+  const s=S.sess,rem=Math.max(0,s.target-s.member_count),owner=s.owner_id===S.user.id,mgr=canManage(s);
+  const dl=daysLeft(s.expires_at),open=s.status==='open'&&dl>0&&rem>0,full=s.member_count>=s.target;
+  const canDown=s.my_count>0&&full;
   const ring=(val,max,label,sub,color)=>{const r=34,c=2*Math.PI*r,off=c*(1-(max?Math.min(1,val/max):0));
     return `<div class="card" style="padding:14px 6px;text-align:center"><div style="position:relative;width:84px;height:84px;margin:0 auto"><svg viewBox="0 0 84 84" width="84" height="84" style="transform:rotate(-90deg)"><circle cx="42" cy="42" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="filter:drop-shadow(0 0 6px ${color});transition:stroke-dashoffset 1s"/></svg><div style="position:absolute;inset:0;display:grid;place-items:center"><div><b style="font-size:17px">${val}</b><div style="font-size:9px;color:var(--mute);letter-spacing:.08em">${sub}</div></div></div></div><div style="margin-top:8px;font-size:13px;font-weight:600">${label}</div></div>`};
-  const myDial=Object.values(COUNTRIES).find(d=>d&&(S.profile?.phone||'').replace(/\D/g,'').startsWith(d));
+  const myDial=Object.values(COUNTRIES).find(d=>d&&(S.profile?.country_hint||'').startsWith(d));
   const selDial=myDial||s.dial||'234';
-  const status=s.status==='closed'?'This session is closed.':dl===0?'This session has expired.':rem===0?'This session is full.':'';
+  const notice=s.status==='closed'?'This session is closed.':dl===0?'This session has expired.':rem===0?'This session is full.':'';
+  const st=S.sstats;
   return `<button class="btn ghost sm" data-act="back">← Back</button>
   <div class="row2" style="justify-content:flex-start;gap:12px;margin-top:14px">
     <div style="width:42px;height:42px;border-radius:14px;background:conic-gradient(from 160deg,var(--plasma),var(--uv),var(--plasma));display:grid;place-items:center;font-weight:800;color:#04121a">${esc(s.name.slice(0,2).toUpperCase())}</div>
-    <div><h3 style="font-size:17px">${esc(s.name)}</h3><small style="color:var(--mute)">${s.visibility==='private'?'Private':'Public'} upload page · by ${esc(s.owner_name)}${s.country&&s.country!=='Any'?' · from '+esc(s.country):''} · ${dl} days left</small></div></div>
+    <div><h3 style="font-size:17px">${s.featured?'<span style="color:var(--solar)">★</span> ':''}${esc(s.name)}</h3><small style="color:var(--mute)">${s.visibility==='private'?'Private':'Public'} upload page · by ${esc(s.owner_name)}${s.country&&s.country!=='Any'?' · from '+esc(s.country):''} · ${dl} days left</small></div></div>
   ${s.prefix?`<div class="card" style="margin-top:14px;padding:12px 14px"><b style="color:var(--plasma);font-size:13px"># Prefix active</b><p class="sub" style="margin-top:4px;font-size:13px">Every exported contact name will begin with ${esc(s.prefix)}</p></div>`:''}
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">
     ${ring(s.target,s.target,'Target','TARGET','#3cf0e0')}${ring(s.member_count,s.target,'Current','CURRENT','#7ab8ff')}${ring(rem,s.target,'Remaining','REMAINING','#ffb547')}</div>
@@ -258,25 +298,30 @@ session(){
     <label for="u-phone">Phone number</label><input id="u-phone" type="tel" inputmode="numeric" placeholder="e.g. 8012345678" autocomplete="tel-national">
     <p class="hint">Type only the remaining digits, without the country code.</p>
     <button class="btn" style="width:100%;margin-top:18px" data-act="addContact">Upload contact →</button>`
-    :`<p class="sub" style="margin:0;color:var(--solar)">${status}</p>`}
+    :`<p class="sub" style="margin:0;color:var(--solar)">${notice}</p>`}
   </div>
   <div class="card" style="margin-top:12px">
-    <div class="row2"><h3 style="font-size:15px">Download VCF</h3><span class="tag">${s.my_count} from you</span></div>
-    <p class="hint">${canDown?'Everyone in this session, ready to save to your phone.':'Upload your contact first to unlock the download.'}</p>
-    <button class="btn" style="width:100%;margin-top:12px" data-act="download" ${canDown?'':'disabled'}>Download VCF</button></div>
+    <div class="row2"><h3 style="font-size:15px">Download VCF</h3><span class="tag ${canDown?'on':''}">${s.my_count} from you</span></div>
+    <p class="hint">${s.my_count===0?'Only people who uploaded a contact to this session can download it.':!full?`Unlocks when the session is full. ${rem} more to go.`:'Session complete. Your VCF is ready.'}</p>
+    <button class="btn" style="width:100%;margin-top:12px" data-act="download" ${canDown?'':'disabled'}>${canDown?'Download VCF':'🔒 Locked'}</button></div>
   <div style="display:grid;gap:10px;margin-top:12px">
     <button class="btn ghost" data-go="pub">See more VCF →</button>
     <button class="btn ghost" data-go="create">Create your own VCF session →</button>
     ${s.wa_link?`<a class="btn warm" style="text-align:center;text-decoration:none" href="${esc(s.wa_link)}" target="_blank" rel="noopener noreferrer">Join WhatsApp group</a>`:''}
     <button class="btn ghost" data-act="share">Share VCF link</button>
     ${owner?'':'<button class="btn ghost sm" data-act="report">Report this session</button>'}</div>
-  ${owner?`<h2>Manage session</h2><div class="card">
-    <label for="e-name">Name</label><input id="e-name" value="${esc(s.name)}" maxlength="60">
+  ${mgr?`<h2>${owner?'Owner tools':'Admin tools'}</h2>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+    ${[['Views',st?st.views:'–'],['Contributors',st?st.contributors:'–'],['Contacts',st?st.contacts:'–']].map(([l,v])=>`<div class="card" style="padding:12px 6px;text-align:center"><div style="font-weight:800;font-size:20px;color:var(--plasma)">${typeof v==='number'?nf(v):v}</div><div style="font-size:11px;color:var(--mute)">${l}</div></div>`).join('')}</div>
+  <div class="card" style="margin-top:12px">
+    ${owner?`<label for="e-name">Name</label><input id="e-name" value="${esc(s.name)}" maxlength="60">
     <div class="grid2"><div><label for="e-target">Target</label><input id="e-target" type="number" value="${s.target}" min="10"></div>
     <div><label for="e-prefix">Prefix</label><input id="e-prefix" value="${esc(s.prefix||'')}" maxlength="12"></div></div>
     <label for="e-wa">WhatsApp group link</label><input id="e-wa" value="${esc(s.wa_link||'')}">
-    <div class="acts" style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1" data-act="save">Save</button>
-    <button class="btn ghost" style="flex:1" data-act="toggle">${s.status==='open'?'Close session':'Reopen'}</button></div>
+    <button class="btn" style="width:100%;margin-top:16px" data-act="save">Save changes</button>`:''}
+    <div class="acts" style="display:flex;gap:8px;margin-top:12px"><button class="btn ghost sm" style="flex:1" data-act="toggle">${s.status==='open'?'Close session':'Reopen'}</button>
+    <button class="btn ghost sm" style="flex:1" data-act="extend">+7 days</button>
+    ${isAdmin()?`<button class="btn ghost sm" style="flex:1" data-act="feature">${s.featured?'Unfeature':'★ Feature'}</button>`:''}</div>
     <button class="btn ghost sm" style="width:100%;margin-top:10px;color:var(--rose)" data-act="delete">Delete session</button></div>
   <h2>Members <span style="color:var(--mute);font-size:14px">(latest ${S.members.length})</span></h2>
   <div class="card">${S.members.map(c=>`<div class="kv"><span>${esc(c.name)}</span><span>+${esc(c.phone)} <a class="lnk" data-rm="${c.id}" style="margin-left:8px;color:var(--rose)">remove</a></span></div>`).join('')||'<div class="empty">No contacts yet.</div>'}</div>`:''}`;
@@ -284,18 +329,78 @@ session(){
 profile(){
   const u=S.profile||{};
   return `<h1>Profile</h1>
-  <div class="card fade" style="margin-top:14px">
-   <div class="row2" style="justify-content:flex-start;gap:14px"><div style="width:56px;height:56px;border-radius:18px;background:conic-gradient(from 160deg,var(--plasma),var(--uv),var(--plasma));display:grid;place-items:center;font-weight:800;color:#04121a">${esc((u.name||'U').slice(0,2).toUpperCase())}</div>
-   <div><h3>${esc(u.name)}</h3><small style="color:var(--mute)">${esc(S.user.email)}</small></div></div>
-   <div style="margin-top:14px"><span class="tag on">Free account</span> <span class="tag on">Email verified</span></div></div>
-  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Edit details</h3>
+  <div class="card fade" style="margin-top:14px;text-align:center">
+   <div style="display:inline-block;position:relative" data-act="avatar" role="button" aria-label="Change profile photo" tabindex="0">${avatar(u,92,30)}
+     <span style="position:absolute;right:-6px;bottom:-6px;width:32px;height:32px;border-radius:50%;background:var(--plasma);color:#04121a;display:grid;place-items:center;font-size:15px;cursor:pointer">📷</span></div>
+   <h2 style="margin:14px 0 2px">${esc(u.name)}</h2><small style="color:var(--mute)">${esc(S.user.email)}</small>
+   <div style="margin-top:12px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">${isAdmin()?'<span class="tag gold">★ Admin</span>':'<span class="tag on">Member</span>'}${S.user.email_confirmed_at?'<span class="tag on">Email verified</span>':''}</div>
+   <div style="display:flex;gap:8px;margin-top:16px"><button class="btn ghost sm" style="flex:1" data-act="avatar">Change photo</button><button class="btn sm" style="flex:1" data-act="editToggle">${S.editing?'Cancel':'Edit profile'}</button></div></div>
+  ${S.editing?`<div class="card fade" style="margin-top:12px"><h3 style="font-size:16px">Edit profile</h3>
    <label for="p-name">Name</label><input id="p-name" value="${esc(u.name)}" maxlength="30">
-   <label for="p-phone">WhatsApp number</label><input id="p-phone" type="tel" value="${esc(u.phone||'')}">
-   <button class="btn" style="width:100%;margin-top:16px" data-act="saveProfile">Save</button></div>
+   <button class="btn" style="width:100%;margin-top:16px" data-act="saveProfile">Save</button></div>`:''}
   <div class="card" style="margin-top:12px"><div class="kv"><span>Sessions</span><span>${S.mine.length}</span></div>
    <div class="kv"><span>Member since</span><span>${u.created_at?fmt(u.created_at):''}</span></div></div>
+  <div class="card" style="margin-top:12px"><a class="lnk" href="${CHANNEL}" target="_blank" rel="noopener noreferrer">Follow our WhatsApp channel →</a></div>
   <button class="btn ghost" style="width:100%;margin-top:12px" data-act="logout">Log out</button>`;
+},
+admin(){
+  const a=S.admin;
+  const pills=[['overview','Overview'],['sessions','Sessions'],['users','Users'],['reports','Reports'],['broadcast','Broadcast']];
+  return `<div class="hero fade" style="padding:18px"><span class="tag gold">★ Control center</span><h1 style="margin-top:10px;font-size:26px">Orbitra command</h1><p class="sub">Everything happening on your platform, live.</p></div>
+  <div class="pill-row" style="margin:14px 0">${pills.map(([k,l])=>`<button class="tag ${a.tab===k?'on':''}" data-atab="${k}">${l}${k==='reports'&&a.stats&&a.stats.reports?` (${a.stats.reports})`:''}</button>`).join('')}</div>
+  <div id="a-body">${a.loading?'<div class="empty">Loading…</div>':A[a.tab]()}</div>`;
 }};
+
+/* admin sub-views */
+const A={
+overview(){
+  const t=S.admin.stats;if(!t)return '<div class="empty">No data yet.</div>';
+  return `<div class="grid2">${stat('Total visitors',t.visitors_total,'var(--plasma)')}${stat('Visitors today',t.visitors_today)}${stat('Users',t.users)}${stat('Contributors',t.contributors,'var(--solar)')}${stat('Sessions',t.sessions)}${stat('Open sessions',t.open_sessions,'var(--ok)')}${stat('Contacts submitted',t.contacts)}${stat('Open reports',t.reports,t.reports?'var(--rose)':'var(--ink)')}</div>
+  ${bars(t.v_series,'#3cf0e0','Daily visitors')}${bars(t.u_series,'#8a5cff','New signups')}${bars(t.c_series,'#ffb547','Contacts submitted')}`;
+},
+sessions(){return `<input id="a-q" placeholder="Search sessions or owners" style="margin-bottom:12px"><div id="a-list" style="display:grid;gap:12px">${sessRows('')}</div>`},
+users(){return `<input id="a-q" placeholder="Search name or email" style="margin-bottom:12px"><div id="a-list" style="display:grid;gap:12px">${userRows('')}</div>`},
+reports(){
+  const r=S.admin.reports;
+  return r.length?`<div style="display:grid;gap:12px">${r.map(x=>`<div class="card fade"><div class="row2"><b style="font-size:15px">${esc(x.session_name||'Deleted session')}</b><span class="tag gold">Report</span></div>
+   <p class="sub" style="font-size:14px">${esc(x.reason)}</p><small style="color:var(--mute)">by ${esc(x.reporter_name||'?')} · ${fmt(x.created_at)}</small>
+   <div class="acts"><button class="btn sm ghost" data-aa="opens" data-id="${x.session_id}">Open</button><button class="btn sm ghost" data-aa="repdismiss" data-id="${x.id}">Dismiss</button><button class="btn sm ghost" style="color:var(--rose)" data-aa="repdel" data-id="${x.session_id}">Delete session</button></div></div>`).join('')}</div>`:'<div class="empty">No reports. All quiet. ✨</div>';
+},
+broadcast(){
+  return `<div class="card"><label for="b-text" style="margin-top:0">Message shown to every member</label><input id="b-text" maxlength="300" placeholder="e.g. New feature: private sessions are live!">
+  <button class="btn" style="width:100%;margin-top:14px" data-aa="annadd">Post announcement</button></div>
+  <h2>Recent</h2><div style="display:grid;gap:10px">${S.admin.ann.map(x=>`<div class="card"><p style="font-size:14px;line-height:1.5">${esc(x.text)}</p><div class="row2" style="margin-top:8px"><small style="color:var(--mute)">${fmt(x.created_at)}</small><a class="lnk" data-aa="anndel" data-id="${x.id}" style="color:var(--rose);font-size:13px">delete</a></div></div>`).join('')||'<div class="empty">Nothing posted yet.</div>'}</div>`;
+}};
+function sessRows(q){
+  q=q.toLowerCase();
+  const l=S.admin.sessions.filter(s=>!q||s.name.toLowerCase().includes(q)||(s.owner_name||'').toLowerCase().includes(q));
+  return l.map(s=>`<div class="card fade"><div class="row2"><b style="font-size:15px">${s.featured?'<span style="color:var(--solar)">★</span> ':''}${esc(s.name)}</b><span class="tag on">${s.member_count}/${s.target}</span></div>
+   <small style="color:var(--mute)">by ${esc(s.owner_name)} · ${fmt(s.created_at)} · ${s.visibility}${s.status==='closed'?' · closed':''}</small>
+   <div class="acts" style="flex-wrap:wrap"><button class="btn sm ghost" data-aa="opens" data-id="${s.id}">Open</button>
+   <button class="btn sm ghost" data-aa="feat" data-id="${s.id}" data-v="${s.featured?0:1}">${s.featured?'Unfeature':'★ Feature'}</button>
+   <button class="btn sm ghost" data-aa="stat" data-id="${s.id}" data-v="${s.status==='open'?'closed':'open'}">${s.status==='open'?'Close':'Reopen'}</button>
+   <button class="btn sm ghost" style="color:var(--rose)" data-aa="del" data-id="${s.id}">Delete</button></div></div>`).join('')||'<div class="empty">No sessions found.</div>';
+}
+function userRows(q){
+  q=q.toLowerCase();
+  const l=S.admin.users.filter(u=>!q||(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q));
+  return l.map(u=>`<div class="card fade"><div class="row2"><b style="font-size:15px">${esc(u.name)}${u.is_admin?' <span style="color:var(--solar)">★</span>':''}</b>${u.banned?'<span class="tag gold">Banned</span>':''}</div>
+   <small style="color:var(--mute)">${esc(u.email)} · joined ${fmt(u.created_at)}</small>
+   <div class="row2" style="margin-top:8px;font-size:13px;color:var(--mute)"><span>${u.sessions} sessions · ${u.contributed} contacts</span>
+   ${u.is_admin?'':`<button class="btn sm ghost" data-aa="ban" data-id="${u.id}" data-v="${u.banned?0:1}">${u.banned?'Unban':'Ban'}</button>`}</div></div>`).join('')||'<div class="empty">No users found.</div>';
+}
+async function loadAdmin(){
+  const a=S.admin,t=a.tab;a.loading=true;
+  try{
+    if(t==='overview'){const {data,error}=await sb.rpc('admin_stats');if(error)throw error;a.stats=data}
+    if(t==='sessions'){const {data,error}=await sb.from('sessions').select('*').order('created_at',{ascending:false}).limit(300);if(error)throw error;a.sessions=data||[]}
+    if(t==='users'){const {data,error}=await sb.rpc('admin_list_users',{p_limit:300});if(error)throw error;a.users=data||[]}
+    if(t==='reports'){const {data,error}=await sb.rpc('admin_list_reports');if(error)throw error;a.reports=data||[]}
+    if(t==='broadcast'){const {data,error}=await sb.from('announcements').select('*').order('id',{ascending:false}).limit(20);if(error)throw error;a.ann=data||[]}
+  }catch(e){toast(e.message)}
+  a.loading=false;
+}
+async function adminTab(t){S.admin.tab=t;S.admin.loading=true;render(true);await loadAdmin();render(true)}
 
 /* ---------- RENDER ---------- */
 function render(keep){
@@ -304,7 +409,11 @@ function render(keep){
   else if(S.loading){html='<div class="empty">Loading…</div>';nav.style.display='none'}
   else if(S.recovery){html=V.recovery();nav.style.display='none'}
   else if(!S.user){html=V.auth();nav.style.display='none'}
-  else{html=S.sess?V.session():V[S.tab]();nav.style.display='flex';renderNav()}
+  else{
+    if(S.tab==='admin'&&!isAdmin())S.tab='home';
+    html=S.sess?V.session():V[S.tab]();nav.style.display='flex';renderNav();
+  }
+  $('#hav').innerHTML=S.user&&S.profile?`<div data-go="profile" style="cursor:pointer" role="button" aria-label="Profile">${avatar(S.profile,36,12)}</div>`:'';
   const v=$('#view'),top=v.scrollTop;
   $('#page').innerHTML=html;
   v.scrollTo({top:keep===true?top:0});
@@ -313,6 +422,7 @@ function render(keep){
   const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
   on('#a-go',doAuth);on('#r-go',doRecover);on('#mk',doCreate);
   document.querySelectorAll('#a-pw,#a-email').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')doAuth()});
+  const q=$('#a-q');if(q)q.oninput=()=>{$('#a-list').innerHTML=S.admin.tab==='users'?userRows(q.value):sessRows(q.value)};
 }
 async function guard(btn,fn){
   if(btn){if(btn.disabled)return;btn.disabled=true}
@@ -328,14 +438,12 @@ async function doAuth(){
     if(k==='forgot'){const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split('#')[0]});if(error)throw error;toast('Reset link sent. Check your email.');return}
     if(pw.length<8){toast('Password must be at least 8 characters');return}
     if(k==='signup'){
-      const name=$('#a-name').value.trim(),phone=$('#a-phone').value.trim();
+      const name=$('#a-name').value.trim();
       if(!name){toast('Enter your name');return}
-      const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{name,phone}}});
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{name}}});
       if(error)throw error;
       if(!data.session){toast('Check your email to verify your account, then log in.');S.authMode='login';render()}
-    }else{
-      const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;
-    }
+    }else{const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error}
   });
 }
 async function doRecover(){
@@ -355,22 +463,8 @@ async function doCreate(){
     const row={owner_id:S.user.id,name,target,days:parseInt($('#c-days').value)||7,wa_link:$('#c-wa').value.trim()||null,prefix:$('#c-prefix').value.trim()||null,visibility:S.vis,country:COUNTRIES[country]?country:'Any',dial:COUNTRIES[country]||null};
     const {data,error}=await sb.from('sessions').insert(row).select().single();
     if(error)throw error;
-    await refreshLists();toast('Session created');await openSession(data.id);
+    pulse();await refreshLists();toast('Session created');await openSession(data.id);
   });
-}
-async function doUpload(file){
-  const s=S.sess;if(!s||!file)return;
-  const list=parseVcf(await file.text(),s.dial);
-  if(!list.length){toast('No valid contacts found in that file');return}
-  let added=0;
-  try{
-    for(let i=0;i<list.length;i+=2000){
-      const {data,error}=await sb.rpc('upload_contacts',{p_session:s.id,p_contacts:list.slice(i,i+2000)});
-      if(error)throw error;added+=data.added;
-    }
-    toast(`${added} new contact${added===1?'':'s'} added (${list.length-added} skipped)`);
-  }catch(e){toast(added?`${added} added, then: ${e.message}`:e.message)}
-  await refreshLists();await openSession(s.id);
 }
 async function doDownload(){
   const s=S.sess;let all=[],from=0;
@@ -384,10 +478,26 @@ async function doDownload(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([out],{type:'text/vcard'}));
   a.download=`${s.name.replace(/\W+/g,'_')}.vcf`;a.click();
-  toast(`${all.length} contacts downloaded`);
+  pulse();toast(`${all.length} contacts downloaded. Open the file to save them.`);
+}
+async function setAvatar(file){
+  if(!file)return;
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not read that image'));i.src=URL.createObjectURL(file)});
+  const c=document.createElement('canvas');c.width=c.height=320;
+  const m=Math.min(img.width,img.height),sx=(img.width-m)/2,sy=(img.height-m)/2;
+  c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,320,320);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  const path=`${S.user.id}/avatar.jpg`;
+  const {error}=await sb.storage.from('avatars').upload(path,blob,{upsert:true,contentType:'image/jpeg'});
+  if(error)throw error;
+  const url=sb.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now();
+  const r2=await sb.from('profiles').update({avatar_url:url}).eq('id',S.user.id);
+  if(r2.error)throw r2.error;
+  await loadProfile();toast('Profile photo updated');render(true);
 }
 const ACT={
   back(){S.sess=null;history.replaceState(null,'',location.pathname);render()},
+  async download(b){guard(b,doDownload)},
   async share(){const l=shareLink(S.sess.id);if(navigator.share){try{await navigator.share({title:S.sess.name,text:'Join this VCF session to boost your WhatsApp status views',url:l});return}catch{}}try{await navigator.clipboard.writeText(l);toast('Link copied')}catch{toast(l)}},
   async addContact(b){guard(b,async()=>{
     const s=S.sess,name=$('#u-name').value.trim(),email=$('#u-email').value.trim();
@@ -399,41 +509,78 @@ const ACT={
     const {data,error}=await sb.rpc('upload_contacts',{p_session:s.id,p_contacts:[{name,phone:full,email:email||null}]});
     if(error)throw error;
     if(!data.added){toast('That number is already in this session');return}
-    toast('Contact uploaded. Download unlocked.');
-    await refreshLists();await openSession(s.id)})},
-  async download(b){guard(b,doDownload)},
+    pulse();
+    await refreshLists();await openSession(s.id);
+    toast(S.sess.member_count>=S.sess.target?'Session full! Your VCF is ready to download.':'Contact uploaded. Download unlocks when the session is full.');
+  })},
   async save(b){guard(b,async()=>{
     const target=parseInt($('#e-target').value)||0;
     if(target<S.sess.member_count){toast('Target cannot be below current members');return}
     const {error}=await sb.from('sessions').update({name:$('#e-name').value.trim(),target,prefix:$('#e-prefix').value.trim()||null,wa_link:$('#e-wa').value.trim()||null}).eq('id',S.sess.id);
     if(error)throw error;await refreshLists();await openSession(S.sess.id);toast('Saved')})},
   async toggle(b){guard(b,async()=>{
-    const {error}=await sb.from('sessions').update({status:S.sess.status==='open'?'closed':'open'}).eq('id',S.sess.id);
-    if(error)throw error;await refreshLists();await openSession(S.sess.id)})},
+    const ns=S.sess.status==='open'?'closed':'open';
+    const r=S.sess.owner_id===S.user.id?await sb.from('sessions').update({status:ns}).eq('id',S.sess.id):await sb.rpc('admin_set_session',{p_id:S.sess.id,p_status:ns});
+    if(r.error)throw r.error;await refreshLists();await openSession(S.sess.id)})},
+  async extend(b){guard(b,async()=>{const {error}=await sb.rpc('extend_session',{p_id:S.sess.id,p_days:7});if(error)throw error;await refreshLists();await openSession(S.sess.id);toast('Extended by 7 days')})},
+  async feature(b){guard(b,async()=>{const {error}=await sb.rpc('admin_set_session',{p_id:S.sess.id,p_featured:!S.sess.featured});if(error)throw error;await refreshLists();await openSession(S.sess.id)})},
   async delete(b){if(!confirm('Delete this session and all its contacts? This cannot be undone.'))return;
     guard(b,async()=>{const {error}=await sb.from('sessions').delete().eq('id',S.sess.id);if(error)throw error;
-      await refreshLists();S.sess=null;S.tab='create';toast('Session deleted');render()})},
+      await refreshLists();S.sess=null;toast('Session deleted');render()})},
   async report(b){const r=prompt('Why are you reporting this session?');if(!r||r.trim().length<3)return;
     guard(b,async()=>{const {error}=await sb.from('reports').insert({session_id:S.sess.id,reporter_id:S.user.id,reason:r.trim()});if(error)throw error;toast('Report sent. Thank you.')})},
+  avatar(){$('#avfile').value='';$('#avfile').click()},
+  editToggle(){S.editing=!S.editing;render(true)},
   async saveProfile(b){guard(b,async()=>{
-    const {error}=await sb.from('profiles').update({name:$('#p-name').value.trim()||'User',phone:$('#p-phone').value.trim()||null}).eq('id',S.user.id);
-    if(error)throw error;await loadProfile();toast('Profile updated');render(true)})},
+    const name=$('#p-name').value.trim();if(!name){toast('Name cannot be empty');return}
+    const {error}=await sb.from('profiles').update({name}).eq('id',S.user.id);
+    if(error)throw error;await loadProfile();S.editing=false;toast('Profile updated');render(true)})},
+  dismissAnn(){ss.set('orb_ann',String(S.ann.id));render(true)},
   async logout(){await sb.auth.signOut()}
+};
+const AA={
+  async opens(b){S.admin.keep=true;await openSession(b.dataset.id)},
+  async feat(b){const {error}=await sb.rpc('admin_set_session',{p_id:b.dataset.id,p_featured:b.dataset.v==='1'});if(error)throw error;await loadAdmin();await loadPub();render(true)},
+  async stat(b){const {error}=await sb.rpc('admin_set_session',{p_id:b.dataset.id,p_status:b.dataset.v});if(error)throw error;await loadAdmin();await loadPub();render(true)},
+  async del(b){if(!confirm('Delete this session and all its contacts?'))return;const {error}=await sb.from('sessions').delete().eq('id',b.dataset.id);if(error)throw error;toast('Session deleted');await loadAdmin();await refreshLists();render(true)},
+  async ban(b){const flag=b.dataset.v==='1';if(flag&&!confirm('Ban this user?'))return;const {error}=await sb.rpc('admin_set_ban',{p_user:b.dataset.id,p_flag:flag});if(error)throw error;await loadAdmin();render(true)},
+  async repdismiss(b){const {error}=await sb.from('reports').delete().eq('id',b.dataset.id);if(error)throw error;await loadAdmin();render(true)},
+  async repdel(b){if(!confirm('Delete the reported session?'))return;const {error}=await sb.from('sessions').delete().eq('id',b.dataset.id);if(error)throw error;toast('Session deleted');await loadAdmin();render(true)},
+  async annadd(b){const t=$('#b-text').value.trim();if(t.length<3){toast('Write a message first');return}const {error}=await sb.from('announcements').insert({text:t});if(error)throw error;toast('Announcement posted');await loadAdmin();await loadAnn();render(true)},
+  async anndel(b){const {error}=await sb.from('announcements').delete().eq('id',b.dataset.id);if(error)throw error;await loadAdmin();await loadAnn();render(true)}
 };
 
 /* ---------- EVENTS ---------- */
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-go],[data-filter],[data-open],[data-copy],[data-auth],[data-act],[data-rm],[data-vis]');
+  const t=e.target.closest('[data-go],[data-filter],[data-open],[data-copy],[data-auth],[data-act],[data-rm],[data-vis],[data-atab],[data-aa]');
   if(!t)return;const d=t.dataset;
-  if(d.go){S.sess=null;S.tab=d.go;render()}
+  if(d.go){S.sess=null;S.tab=d.go;if(d.go==='admin'){adminTab(S.admin.tab)}else render()}
   else if(d.filter){S.filter=d.filter;render()}
   else if(d.auth){S.authMode=d.auth;render()}
   else if(d.vis){S.vis=d.vis;[...$('#vis').children].forEach(x=>x.classList.toggle('on',x===t))}
   else if(d.open){await openSession(d.open)}
   else if(d.copy){const l=shareLink(d.copy);try{await navigator.clipboard.writeText(l);toast('Link copied')}catch{toast(l)}}
   else if(d.rm){guard(null,async()=>{const {error}=await sb.from('contacts').delete().eq('id',d.rm);if(error)throw error;await refreshLists();await openSession(S.sess.id)})}
+  else if(d.atab){adminTab(d.atab)}
+  else if(d.aa&&AA[d.aa]){guard(t.tagName==='BUTTON'?t:null,()=>AA[d.aa](t))}
   else if(d.act&&ACT[d.act])ACT[d.act](t);
 });
+$('#avfile').onchange=e=>{const f=e.target.files[0];if(f)guard(null,()=>setAvatar(f))};
+
+/* ---------- CHANNEL POPUP ---------- */
+function showChannel(){
+  if(ls.get('orb_followed')||ss.get('orb_later'))return;
+  const r=$('#modal-root');
+  r.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Follow our WhatsApp channel"><div class="mcard">
+   <div class="orbs"><i></i><i></i><i></i><b>📢</b></div>
+   <span class="tag on">Join the community</span>
+   <h2 style="margin:12px 0 6px;font-size:23px">Follow our WhatsApp channel</h2>
+   <p class="sub" style="margin:0 0 20px">New VCF sessions, tips to grow your status views and platform updates, straight to your WhatsApp.</p>
+   <a class="btn wa" id="m-follow" href="${CHANNEL}" target="_blank" rel="noopener noreferrer">Follow channel</a>
+   <button class="btn ghost" id="m-later" style="width:100%;margin-top:10px">Maybe later</button></div></div>`;
+  $('#m-follow').onclick=()=>{ls.set('orb_followed','1');setTimeout(()=>{r.innerHTML=''},400)};
+  $('#m-later').onclick=()=>{ss.set('orb_later','1');r.innerHTML=''};
+}
 
 /* ---------- BOOT ---------- */
 function bindTilt(){
@@ -445,23 +592,27 @@ function bindTilt(){
 async function handleAuth(ev,sess){
   if(ev==='TOKEN_REFRESHED')return;
   if(ev==='PASSWORD_RECOVERY')S.recovery=true;
-  const uid=sess?.user?.id;
+  const uid=sess&&sess.user&&sess.user.id;
   if(uid&&S.user&&S.user.id===uid&&S.loaded&&ev!=='PASSWORD_RECOVERY')return;
-  S.user=sess?.user||null;
+  S.user=sess&&sess.user||null;
   if(S.user){S.loading=true;try{await loadAll()}catch(e){toast('Could not load your data')}}
-  else{S.profile=null;S.mine=[];S.pub=[];S.sess=null;S.loaded=false;S.tab='home'}
+  else{S.profile=null;S.mine=[];S.sess=null;S.loaded=false;S.tab='home';S.ov=null;loadPStats().then(()=>render(true))}
   S.loading=false;render();
 }
 async function boot(){
   render();
   if(!configured){S.loading=false;render();return}
+  setTimeout(showChannel,1400);
+  sb.rpc('track_visit',{p_vid:VID}).then(()=>{},()=>{});
   sb.auth.onAuthStateChange((ev,sess)=>{setTimeout(()=>handleAuth(ev,sess),0)});
   const {data}=await sb.auth.getSession();
+  if(!data.session)loadPStats().then(()=>render(true));
   handleAuth('INIT',data.session);
 }
 
 /* ---------- 3D BACKGROUND ---------- */
-let scene,camera,renderer,globe,ring,camGoal={x:0,y:0,z:7.5},rotGoal=0,mouse={x:0,y:0};
+let scene,camera,renderer,globe,ring,camGoal={x:0,y:0,z:7.5},rotGoal=0,mouse={x:0,y:0},pulseV=0;
+function pulse(){pulseV=1}
 function initGL(){
   try{
     const cv=$('#gl');
@@ -521,6 +672,7 @@ function initGL(){
       requestAnimationFrame(loop);
       const t=clock.getElapsedTime();
       globe.rotation.y+=reduce?0:.0016;
+      pulseV*=.94;globe.scale.setScalar(1+pulseV*.2);
       globe.rotation.y+= (rotGoal-globe.rotation.y%(Math.PI*2))*0;
       globe.rotation.x+=((mouse.y*.6)-globe.rotation.x)*.04;
       camera.position.x+=((camGoal.x+mouse.x*1.2)-camera.position.x)*.05;
@@ -536,7 +688,7 @@ function initGL(){
   }
 }
 function camTarget(tab){
-  const m={home:{x:0,y:0,z:7.5},pub:{x:-2.2,y:.6,z:6},create:{x:2.2,y:-.4,z:5.6},profile:{x:-1.4,y:-1,z:5.2}};
+  const m={home:{x:0,y:0,z:7.5},pub:{x:-2.2,y:.6,z:6},create:{x:2.2,y:-.4,z:5.6},profile:{x:-1.4,y:-1,z:5.2},admin:{x:1.6,y:.8,z:6.2}};
   camGoal=m[tab]||m.home;
 }
 
