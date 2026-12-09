@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.contactboost.app",
+    "sha256_cert_fingerprints": ["CA:BA:0C:74:05:15:DB:85:C6:B1:55:01:65:A4:D3:A4:A5:0C:FA:1A:70:78:E0:83:CC:E6:88:A2:61:30:FA:BC"]
+  }
+}]
