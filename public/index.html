@@ -143,6 +143,11 @@ nav button.on{color:var(--plasma)}
 @keyframes drift{from{transform:translate(0,0)}to{transform:translate(-40px,30px)}}
 @keyframes shine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 
+.coinnote{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(37,211,102,.3);background:rgba(37,211,102,.07);color:var(--plasma);font-size:13px;margin-bottom:4px}
+.coinnote span{flex:1;color:var(--ink)}.coinnote.low{border-color:rgba(245,165,36,.45);background:rgba(245,165,36,.08);color:var(--solar)}
+.coinchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;margin-right:8px;border-radius:12px;border:1px solid rgba(245,165,36,.45);background:rgba(245,165,36,.1);color:var(--solar);font:600 14px var(--font);cursor:pointer}
+.coinchip b{color:var(--ink);font-weight:700}
+.coinchip .plus{width:20px;height:20px;border-radius:50%;background:var(--solar);color:#1c1200;font:700 15px/20px var(--font);font-style:normal;text-align:center;margin-right:-4px}
 .vb{width:15px;height:15px;vertical-align:-2px;margin-left:4px}
 .ib{position:relative;width:36px;height:36px;border-radius:12px;border:1px solid var(--edge2);background:rgba(148,163,184,.08);color:var(--ink);display:grid;place-items:center;cursor:pointer;margin-right:8px}
 .ib .dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--rose);color:#fff;font:700 10px/17px var(--font);text-align:center;font-style:normal}
@@ -226,7 +231,7 @@ const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 /* ---------- STATE ---------- */
 const S={page:null,tab:'home',user:null,profile:null,mine:[],pub:[],joined:[],filter:'all',sess:null,sstats:null,members:[],authMode:'login',loading:true,recovery:false,pending:null,vis:'public',loaded:false,
-  ov:null,ann:null,pstats:null,editing:false,notifs:[],unread:0,mystats:null,rewTab:'overview',lb:{kind:'creators',days:7,rows:[],loading:false},activity:[],downloads:[],slogs:[],installEvt:null,apk:false,
+  ov:null,ann:null,pstats:null,editing:false,notifs:[],unread:0,mystats:null,rewTab:'overview',lb:{kind:'creators',days:7,rows:[],loading:false},activity:[],downloads:[],slogs:[],coinTx:[],installEvt:null,apk:false,
   admin:{tab:'overview',stats:null,sessions:[],users:[],reports:[],ann:[],pending:[],block:[],audit:[],settings:{},pcount:0,loading:false}};
 const mt=location.hash.match(/s=([0-9a-fA-F-]{36})/);if(mt)S.pending=mt[1];
 const pm=location.hash.match(/p=(privacy|terms|faq|stats)/);if(pm)S.page=pm[1];
@@ -256,7 +261,8 @@ const P={
  bolt:'<path d="M13 3L4 14h7l-1 7 9-11h-7z"/>',
  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
  mega:'<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>',
- check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ coin:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.6 0-2.7.9-2.7 2s1 1.6 2.7 2 2.7.9 2.7 2-1.1 2-2.7 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8M12 16v1.5"/>'
 };
 const ico=(n,sz)=>`<svg class="ic" viewBox="0 0 24 24"${sz?` style="width:${sz}px;height:${sz}px"`:''}>${P[n]}</svg>`;
 const vbadge=()=>'<svg class="vb" viewBox="0 0 24 24" aria-label="Verified"><circle cx="12" cy="12" r="10" fill="#25d366"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#04140a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -271,7 +277,7 @@ const avatar=(p,size=40,r=14)=>p&&p.avatar_url
   :`<div style="width:${size}px;height:${size}px;border-radius:${r}px;background:linear-gradient(135deg,#25d366,#128c7e);display:grid;place-items:center;font-weight:800;color:#04140a;font-size:${Math.round(size*.38)}px">${esc((p&&p.name||'U').slice(0,2).toUpperCase())}</div>`;
 function updateHeader(){
   const h=$('#hav');if(!h)return;
-  h.innerHTML=S.user&&S.profile?`<button class="ib" data-go="inbox" aria-label="Notifications">${ico('bell')}${S.unread?`<i class="dot">${S.unread>9?'9+':S.unread}</i>`:''}</button><div data-go="profile" style="cursor:pointer" role="button" aria-label="Profile">${avatar(S.profile,36,12)}</div>`:'';
+  h.innerHTML=S.user&&S.profile?`<button class="coinchip" data-act="coinsHelp" aria-label="Your coins. Tap to learn how to earn more">${ico('coin',16)}<b>${isStaff()?'∞':nf(S.profile.coins)}</b><i class="plus">+</i></button><button class="ib" data-go="inbox" aria-label="Notifications">${ico('bell')}${S.unread?`<i class="dot">${S.unread>9?'9+':S.unread}</i>`:''}</button><div data-go="profile" style="cursor:pointer" role="button" aria-label="Profile">${avatar(S.profile,36,12)}</div>`:'';
 }
 
 /* ---------- DATA ---------- */
@@ -287,10 +293,11 @@ async function loadNotifs(){const {data}=await sb.from('notifications').select('
 async function loadActivity(){const {data}=await sb.rpc('recent_activity');S.activity=data||[]}
 async function loadSlogs(){const {data}=await sb.from('status_logs').select('*').order('created_at',{ascending:false}).limit(30);S.slogs=data||[]}
 async function loadDownloads(){const {data}=await sb.rpc('my_downloads');S.downloads=data||[]}
+async function loadCoinTx(){const {data}=await sb.from('coin_tx').select('*').order('created_at',{ascending:false}).limit(10);S.coinTx=data||[]}
 async function loadLb(){S.lb.loading=true;const {data}=await sb.rpc('leaderboard',{p_kind:S.lb.kind,p_days:S.lb.days});S.lb.rows=data||[];S.lb.loading=false}
 async function loadAll(){
   await loadProfile();
-  await Promise.all([loadMine(),loadPub(),loadOverview(),loadAnn(),loadPStats(),loadNotifs(),loadMyStats(),loadJoined(),loadActivity(),loadSlogs(),loadDownloads()]);
+  await Promise.all([loadMine(),loadPub(),loadOverview(),loadAnn(),loadPStats(),loadNotifs(),loadMyStats(),loadJoined(),loadActivity(),loadSlogs(),loadDownloads(),loadCoinTx()]);
   S.loaded=true;
   if(isStaff()&&!S.pending&&S.tab==='home'){S.tab='admin';S.admin.tab=isAdmin()?'overview':'moderation';S.admin.loading=true;loadAdmin().then(()=>render(true))}
   if(S.pending){const id=S.pending;S.pending=null;await openSession(id,true)}
@@ -317,6 +324,20 @@ function barsSvg(arr,color,label){
 }
 function bars(arr,color,label,tag){return `<div class="card fade" style="margin-top:12px"><div class="row2"><b style="font-size:14px">${label}</b><span class="tag">${tag||'14 days'}</span></div>${barsSvg(arr,color,label)}</div>`}
 const stat=(l,v,c)=>`<div class="card fade" style="padding:14px"><div style="color:var(--mute);font-size:12px">${l}</div><div class="stat" style="font-size:28px;color:${c||'var(--ink)'}">${nf(v)}</div></div>`;
+/* ---------- COINS ---------- */
+const COST=10;
+function sessionCostNote(){
+  if(isStaff())return 'Staff accounts can create unlimited sessions.';
+  const sc=(S.profile&&S.profile.sessions_created)||0,c=(S.profile&&S.profile.coins)||0;
+  if(sc<1)return 'Your first session is free. After that, each new session costs 10 coins.';
+  return c>=COST?`This session costs 10 coins. You have ${c}.`:`New sessions cost 10 coins and you have ${c}. Invite friends: you earn 5 coins for each friend who joins.`;
+}
+function needCoins(){
+  if(isStaff())return false;
+  const sc=(S.profile&&S.profile.sessions_created)||0,c=(S.profile&&S.profile.coins)||0;
+  return sc>=1&&c<COST;
+}
+
 /* ---------- VIEWS ---------- */
 function sessionCard(s,mine){
   const p=pct(s.member_count,s.target),soon=new Date(s.starts_at)>new Date();
@@ -415,7 +436,7 @@ pub(){
 create(){
   return `<h1>Create session</h1><p class="sub">Build a session, get a share link, start collecting contacts.</p>
   <div class="card fade" style="margin-top:14px">
-   <p class="hint" style="margin:0 0 4px;color:var(--plasma)">Free for everyone. Create as many sessions as you want.</p>
+   <div class="coinnote ${needCoins()?'low':''}">${ico('bolt',16)}<span>${sessionCostNote()}</span>${needCoins()?'<button class="btn sm" data-act="getCoins">Get coins</button>':''}</div>
    <label for="c-name">Session name</label><input id="c-name" placeholder="Example: Lagos meetup" maxlength="60">
    <div class="grid2"><div><label for="c-target">Target members</label><input id="c-target" type="number" value="100" min="10"></div>
    <div><label for="c-days">Duration (days)</label><input id="c-days" type="number" value="7" min="1" max="365"></div></div>
@@ -507,10 +528,14 @@ rewards(){
     <div class="card fade">${l.loading?'<div class="empty">Loading…</div>':l.rows.length?l.rows.map(r=>`<div class="lb ${r.is_me?'me':''}"><span class="rk ${r.rank<=3?'top':''}">${r.rank}</span>${avatar({name:r.name,avatar_url:r.avatar_url},36,12)}<span class="nm">${esc(r.name)}${r.verified?vbadge():''}${r.is_me?' <span class="tag on" style="margin-left:6px">You</span>':''}</span><b>${nf(r.score)}</b></div>`).join(''):'<div class="empty">No data for this period yet.</div>'}</div>`;
   }
   return `<h1>Rewards</h1><p class="sub">Earn points, unlock badges and invite friends.</p>${tabs}
-  <div class="grid2"><div class="card fade"><div style="color:var(--mute);font-size:12px">Points</div><div class="stat" style="color:var(--plasma)">${nf(st.points)}</div></div>
+  <div class="card fade coincard"><div class="row2"><div><div style="color:var(--mute);font-size:12px">Your coins</div><div class="stat" style="color:var(--solar)">${nf(S.profile&&S.profile.coins)}</div></div><div style="text-align:right;font-size:12px;color:var(--mute);max-width:55%;line-height:1.5">First session is free.<br>Each extra session costs <b style="color:var(--ink)">10 coins</b>.</div></div>
+  <div class="meter" style="height:6px"><span style="width:${pct(Math.min(10,(S.profile&&S.profile.coins)||0),10)}%;background:var(--solar)"></span></div>
+  <p class="hint" style="margin-top:8px">${((S.profile&&S.profile.coins)||0)>=10?'You have enough coins for another session.':`${10-(((S.profile&&S.profile.coins)||0)%10||0)} more coins to unlock your next session.`}</p>
+  ${S.coinTx.length?`<div style="margin-top:8px">${S.coinTx.slice(0,5).map(t=>`<div class="kv"><span>${esc(t.reason)}</span><span style="color:${t.delta>0?'var(--plasma)':'var(--rose)'}">${t.delta>0?'+':''}${t.delta}</span></div>`).join('')}</div>`:''}</div>
+  <div class="grid2" style="margin-top:12px"><div class="card fade"><div style="color:var(--mute);font-size:12px">Points</div><div class="stat" style="color:var(--plasma)">${nf(st.points)}</div></div>
   <div class="card fade"><div style="color:var(--mute);font-size:12px">Day streak</div><div class="stat" style="color:var(--solar)">${nf(st.streak)}<span style="font-size:16px;color:var(--mute)"> days</span></div></div></div>
   <h2>Invite friends</h2>
-  <div class="card fade"><p class="sub" style="margin:0 0 12px;font-size:13px">Earn <b style="color:var(--ink)">10 points</b> when a friend you invite makes their first contribution. They get 5 bonus points too.</p>
+  <div class="card fade"><p class="sub" style="margin:0 0 12px;font-size:13px">Earn <b style="color:var(--solar)">5 coins</b> for every friend who joins with your link and uploads their first contact. Invite 2 friends to unlock another session. (Up to 3 rewarded friends per day.)</p>
    <div class="reflink"><span>${esc(refLink())}</span></div>
    <div class="grid2" style="margin-top:10px"><button class="btn" data-act="copyRef">Copy link</button><button class="btn ghost" data-act="shareRef">Share</button></div>
    <p class="hint" style="margin-top:10px">${nf(st.referrals)} friend${st.referrals===1?'':'s'} joined with your link.</p></div>
@@ -607,7 +632,7 @@ function userRows(q){
   return l.map(u=>`<div class="card fade"><div class="row2"><b style="font-size:15px">${esc(u.name)}${u.verified?vbadge():''}${u.is_admin?' <span class="badge">Admin</span>':u.is_mod?' <span class="badge">Mod</span>':''}</b>${u.banned?'<span class="tag gold">Banned</span>':''}</div>
    <small style="color:var(--mute)">${esc(u.email)} · joined ${fmt(u.created_at)}</small>
    <div style="margin-top:8px;font-size:13px;color:var(--mute)">${u.sessions} sessions · ${u.contributed} contacts · ${u.referrals} referrals · ${nf(u.points)} pts</div>
-   ${u.is_admin?'':`<div class="acts" style="flex-wrap:wrap"><button class="btn sm ghost" data-aa="verify" data-id="${u.id}" data-v="${u.verified?0:1}">${u.verified?'Unverify':'Verify'}</button><button class="btn sm ghost" data-aa="mod" data-id="${u.id}" data-v="${u.is_mod?0:1}">${u.is_mod?'Remove mod':'Make mod'}</button><button class="btn sm ghost" data-aa="ban" data-id="${u.id}" data-v="${u.banned?0:1}">${u.banned?'Unban':'Ban'}</button></div>`}</div>`).join('')||'<div class="empty">No users found.</div>';
+   ${u.is_admin?'':`<div class="acts" style="flex-wrap:wrap"><button class="btn sm ghost" data-aa="verify" data-id="${u.id}" data-v="${u.verified?0:1}">${u.verified?'Unverify':'Verify'}</button><button class="btn sm ghost" data-aa="mod" data-id="${u.id}" data-v="${u.is_mod?0:1}">${u.is_mod?'Remove mod':'Make mod'}</button><button class="btn sm ghost" data-aa="coins" data-id="${u.id}">+10 coins</button><button class="btn sm ghost" data-aa="ban" data-id="${u.id}" data-v="${u.banned?0:1}">${u.banned?'Unban':'Ban'}</button></div>`}</div>`).join('')||'<div class="empty">No users found.</div>';
 }
 V.admin=function(){
   const a=S.admin;
@@ -689,7 +714,8 @@ const FAQ=[
 ];
 const footer=()=>`<div style="margin:36px 0 8px;padding-top:18px;border-top:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px;color:var(--mute)"><a class="lnk" style="color:var(--mute)" data-pg="privacy" role="button" tabindex="0">Privacy</a><a class="lnk" style="color:var(--mute)" data-pg="terms" role="button" tabindex="0">Terms</a><a class="lnk" style="color:var(--mute)" data-pg="faq" role="button" tabindex="0">FAQ</a><a class="lnk" style="color:var(--mute)" data-pg="stats" role="button" tabindex="0">Transparency</a><span>© ${new Date().getFullYear()} Contact Boost</span></div>`;
 FAQ.push(
-['How do points and referrals work?',`Share your personal invite link from the Rewards page. When a friend joins and makes their first contribution, you earn 10 points and they earn 5 bonus points. You also earn 2 points for every contact you upload.`],
+['How do coins work?',`Everyone can create one session for free. Each extra session costs 10 coins. You earn 5 coins for every friend who joins with your invite link and uploads their first contact, so inviting 2 friends unlocks your next session. Up to 3 rewarded friends count per day.`],
+['How do points and referrals work?',`Share your personal invite link from the Rewards page. You earn points for contributing and for friends who join, and your friend earns bonus points too. Points count towards badges and leaderboards.`],
 ['What are badges and streaks?',`Badges reward milestones like creating your first session, collecting 100 contacts or inviting friends. A streak counts the days in a row that you contributed to a session.`],
 ['What does the verified badge mean?',`A green check next to a name means our team has verified that creator. Verified creators are trusted members with a good track record.`],
 ['Why is my session “awaiting review”?',`To keep the community safe, new public sessions may be checked by our team before they go live. You will get a notification as soon as it is approved.`],
@@ -771,12 +797,13 @@ async function doCreate(){
     const name=$('#c-name').value.trim();if(name.length<2){toast('Give your session a name');return}
     const target=parseInt($('#c-target').value)||0;if(target<10){toast('Target must be at least 10');return}
     if(S.vis==='public'&&target<30){toast('Public sessions need a target of at least 30 members');return}
+    if(needCoins()){toast('You need 10 coins to create another session. Invite friends to earn coins.');S.tab='rewards';render();return}
     const country=$('#c-country').value,sv=$('#c-start').value;
     const row={owner_id:S.user.id,name,target,days:parseInt($('#c-days').value)||7,wa_link:$('#c-wa').value.trim()||null,prefix:$('#c-prefix').value.trim()||null,visibility:S.vis,country:COUNTRIES[country]?country:'Any',dial:COUNTRIES[country]||null};
     if(sv&&new Date(sv)>new Date())row.starts_at=new Date(sv).toISOString();
     const {data,error}=await sb.from('sessions').insert(row).select().single();
     if(error)throw error;
-    pulse();await refreshLists();
+    pulse();await refreshLists();await loadProfile();
     toast(data.moderation==='pending'?'Session submitted for review':'Session created');
     await openSession(data.id);
     if(S.sess&&S.sess.moderation==='approved')showShare('created',S.sess);
@@ -878,10 +905,11 @@ const ACT={
   async reject(b){const n=prompt('Reason for rejecting (shown to the creator):')||'';guard(b,async()=>{const {error}=await sb.rpc('moderate_session',{p_id:S.sess.id,p_decision:'rejected',p_note:n});if(error)throw error;await refreshLists();await openSession(S.sess.id);toast('Rejected')})},
   async appeal(b){guard(b,async()=>{const {error}=await sb.rpc('appeal_session',{p_id:S.sess.id});if(error)throw error;await refreshLists();await openSession(S.sess.id);toast('Appeal sent. We will review it again.')})},
   async duplicate(b){guard(b,async()=>{
+    if(needCoins()){toast('Duplicating costs 10 coins. Invite friends to earn coins.');return}
     const s=S.sess;
     const row={owner_id:S.user.id,name:s.name,target:s.target,days:Math.max(1,Math.min(365,Math.round((new Date(s.expires_at)-new Date(s.starts_at))/864e5)||7)),wa_link:s.wa_link,prefix:s.prefix,visibility:s.visibility,country:s.country,dial:s.dial};
     const {data,error}=await sb.from('sessions').insert(row).select().single();if(error)throw error;
-    await refreshLists();toast('Session duplicated');await openSession(data.id)})},
+    await refreshLists();await loadProfile();toast('Session duplicated');await openSession(data.id)})},
   async delete(b){if(!confirm('Delete this session and all its contacts? This cannot be undone.'))return;
     guard(b,async()=>{const {error}=S.sess.owner_id===S.user.id?await sb.from('sessions').delete().eq('id',S.sess.id):await sb.rpc('admin_delete_session',{p_id:S.sess.id});if(error)throw error;
       await refreshLists();S.sess=null;toast('Session deleted');render()})},
@@ -898,6 +926,8 @@ const ACT={
     const v=parseInt($('#sv-in').value);if(isNaN(v)||v<0){toast('Enter a number of views');return}
     const {error}=await sb.from('status_logs').insert({user_id:S.user.id,views:v});if(error)throw error;
     await loadSlogs();toast('Logged. Keep it going!');render(true)})},
+  getCoins(){showCoinsSheet()},
+  coinsHelp(){showCoinsSheet()},
   copyRef(){navigator.clipboard.writeText(refLink()).then(()=>toast('Invite link copied'),()=>toast(refLink()))},
   async shareRef(){if(navigator.share){try{await navigator.share({title:'Contact Boost',text:'Join me on Contact Boost and grow your WhatsApp status views.',url:refLink()});return}catch{}}ACT.copyRef()},
   async readAll(b){guard(b,async()=>{const {error}=await sb.from('notifications').update({read:true}).eq('read',false);if(error)throw error;await loadNotifs();updateHeader();render(true)})},
@@ -922,6 +952,7 @@ const AA={
   async stat(b){const {error}=await sb.rpc('admin_set_session',{p_id:b.dataset.id,p_status:b.dataset.v});if(error)throw error;await loadAdmin();await loadPub();render(true)},
   async del(b){if(!confirm('Delete this session and all its contacts?'))return;const {error}=await sb.rpc('admin_delete_session',{p_id:b.dataset.id});if(error)throw error;toast('Session deleted');await loadAdmin();await refreshLists();render(true)},
   async ban(b){const flag=b.dataset.v==='1';if(flag&&!confirm('Ban this user?'))return;const {error}=await sb.rpc('admin_set_ban',{p_user:b.dataset.id,p_flag:flag});if(error)throw error;await loadAdmin();render(true)},
+  async coins(b){const {error}=await sb.rpc('admin_give_coins',{p_user:b.dataset.id,p_amount:10});if(error)throw error;toast('10 coins sent');await loadAdmin();render(true)},
   async verify(b){const {error}=await sb.rpc('admin_set_verified',{p_user:b.dataset.id,p_flag:b.dataset.v==='1'});if(error)throw error;await loadAdmin();render(true)},
   async mod(b){const {error}=await sb.rpc('admin_set_mod',{p_user:b.dataset.id,p_flag:b.dataset.v==='1'});if(error)throw error;await loadAdmin();render(true)},
   async toggleReview(){const on=!S.admin.settings.require_review;const {error}=await sb.rpc('admin_set_setting',{p_key:'require_review',p_value:on});if(error)throw error;S.admin.settings.require_review=on;render(true)},
@@ -944,7 +975,7 @@ document.addEventListener('click',async e=>{
   if(d.pg){if(d.pg==='back'){S.page=null;history.replaceState(null,'',location.pathname)}else{S.page=d.pg;history.replaceState(null,'','#p='+d.pg);if(d.pg==='stats'&&configured)loadPStats().then(()=>render(true))}render()}
   else if(d.go){S.page=null;S.sess=null;S.tab=d.go;
     if(d.go==='admin')adminTab(S.admin.tab);
-    else if(d.go==='rewards'){render();Promise.all([loadMyStats(),loadLb()]).then(()=>render(true))}
+    else if(d.go==='rewards'){render();Promise.all([loadMyStats(),loadLb(),loadCoinTx(),loadProfile()]).then(()=>render(true))}
     else if(d.go==='inbox'){render();loadNotifs().then(()=>{render(true);updateHeader()})}
     else render()}
   else if(d.filter){S.filter=d.filter;render()}
@@ -964,6 +995,33 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('click',e=>{const n=e.target.closest('[data-nid]');if(n&&!n.dataset.nlink){sb&&sb.from('notifications').update({read:true}).eq('id',n.dataset.nid).then(()=>loadNotifs().then(()=>{updateHeader();render(true)}))}});
 $('#avfile').onchange=e=>{const f=e.target.files[0];if(f)guard(null,()=>setAvatar(f))};
+
+/* ---------- GET MORE COINS ---------- */
+function showCoinsSheet(){
+  const r=$('#modal-root'),c=isStaff()?'∞':nf(S.profile&&S.profile.coins);
+  const msg=`Join me on Contact Boost and grow your WhatsApp status views: ${refLink()}`,enc=encodeURIComponent(msg),wa=`https://wa.me/?text=${enc}`;
+  const intent=pkg=>`intent://send?text=${enc}#Intent;scheme=whatsapp;package=${pkg};S.browser_fallback_url=${encodeURIComponent(wa)};end`;
+  const btns=IS_ANDROID
+    ?`<a class="btn wa mbtn" href="${intent('com.whatsapp')}">Invite on WhatsApp</a><a class="btn ghost" style="display:block;text-decoration:none;margin-top:10px" href="${intent('com.whatsapp.w4b')}">Invite on WhatsApp Business</a>`
+    :`<a class="btn wa mbtn" href="${wa}" target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a>`;
+  r.innerHTML=`<div class="modal" id="m-back" role="dialog" aria-modal="true" aria-label="Get more coins"><div class="mcard pad">
+   <button class="mclose" id="m-x" aria-label="Close" style="color:var(--ink)">×</button>
+   <div class="mic" style="color:var(--solar);background:rgba(245,165,36,.12);border-color:rgba(245,165,36,.35)">${ico('coin',26)}</div>
+   <span class="eyebrow" style="color:var(--solar)">You have ${c} coin${c==='1'?'':'s'}</span>
+   <h2 style="margin:6px 0 4px;font-size:22px;letter-spacing:-.02em">How to get more coins</h2>
+   <p class="sub" style="margin:0 0 12px">Your first session is free. Every extra session costs <b style="color:var(--ink)">10 coins</b>.</p>
+   <div class="perk"><em>1</em><span>Share your invite link with friends</span></div>
+   <div class="perk"><em>2</em><span>A friend joins and uploads their first contact</span></div>
+   <div class="perk"><em>3</em><span>You get <b style="color:var(--solar)">5 coins</b>. Two friends = one new session</span></div>
+   <p class="hint" style="margin:10px 0 14px">Up to 3 rewarded friends per day.</p>
+   ${btns}
+   <div class="grid2" style="margin-top:10px"><button class="btn ghost sm" id="c-copy">Copy invite link</button><button class="btn ghost sm" id="c-rew">See rewards</button></div></div></div>`;
+  const close=()=>{r.innerHTML=''};
+  $('#m-x').onclick=close;$('#m-back').addEventListener('click',e=>{if(e.target.id==='m-back')close()});
+  $('#c-copy').onclick=async()=>{try{await navigator.clipboard.writeText(refLink());toast('Invite link copied')}catch{toast(refLink())}};
+  $('#c-rew').onclick=()=>{close();S.page=null;S.sess=null;S.tab='rewards';render();Promise.all([loadMyStats(),loadLb(),loadCoinTx(),loadProfile()]).then(()=>render(true))};
+  r.querySelectorAll('a.btn').forEach(a=>a.addEventListener('click',()=>setTimeout(close,800)));
+}
 
 /* ---------- SHARE TO WHATSAPP (after creating or joining a session) ---------- */
 function shareMsg(kind,s){
@@ -1077,7 +1135,7 @@ async function boot(){
   fetch(APK_URL,{method:'HEAD'}).then(r=>{if(r.ok&&!/text\/html/i.test(r.headers.get('content-type')||'')){S.apk=true;render(true)}}).catch(()=>{});
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.installEvt=e;if(S.user)render(true)});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  setInterval(async()=>{if(S.user&&document.visibilityState==='visible'){try{await loadNotifs();updateHeader()}catch{}}},60000);
+  setInterval(async()=>{if(S.user&&document.visibilityState==='visible'){try{await Promise.all([loadNotifs(),loadProfile()]);updateHeader()}catch{}}},60000);
   sb.auth.onAuthStateChange((ev,sess)=>{setTimeout(()=>handleAuth(ev,sess),0)});
   const {data}=await sb.auth.getSession();
   if(!data.session)loadPStats().then(()=>render(true));
