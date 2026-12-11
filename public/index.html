@@ -148,6 +148,8 @@ nav button.on{color:var(--plasma)}
 .coinchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;margin-right:8px;border-radius:12px;border:1px solid rgba(245,165,36,.45);background:rgba(245,165,36,.1);color:var(--solar);font:600 14px var(--font);cursor:pointer}
 .coinchip b{color:var(--ink);font-weight:700}
 .coinchip .plus{width:20px;height:20px;border-radius:50%;background:var(--solar);color:#1c1200;font:700 15px/20px var(--font);font-style:normal;text-align:center;margin-right:-4px}
+.boticon{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(37,211,102,.2));border:1px solid var(--edge2);color:var(--plasma)}
+.botcard{border-color:rgba(59,130,246,.3)}
 .vb{width:15px;height:15px;vertical-align:-2px;margin-left:4px}
 .ib{position:relative;width:36px;height:36px;border-radius:12px;border:1px solid var(--edge2);background:rgba(148,163,184,.08);color:var(--ink);display:grid;place-items:center;cursor:pointer;margin-right:8px}
 .ib .dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--rose);color:#fff;font:700 10px/17px var(--font);text-align:center;font-style:normal}
@@ -324,6 +326,16 @@ function barsSvg(arr,color,label){
 }
 function bars(arr,color,label,tag){return `<div class="card fade" style="margin-top:12px"><div class="row2"><b style="font-size:14px">${label}</b><span class="tag">${tag||'14 days'}</span></div>${barsSvg(arr,color,label)}</div>`}
 const stat=(l,v,c)=>`<div class="card fade" style="padding:14px"><div style="color:var(--mute);font-size:12px">${l}</div><div class="stat" style="font-size:28px;color:${c||'var(--ink)'}">${nf(v)}</div></div>`;
+/* ---------- OUR OTHER SERVICE ---------- */
+const BOT_URL='https://alpha-xmd.vercel.app/';
+function botCard(){
+  return `<div class="card botcard fade"><div style="display:flex;gap:12px;align-items:flex-start"><div class="boticon">${ico('bolt',22)}</div>
+  <div style="flex:1"><div class="row2"><b style="font-size:15px">Alpha-XMD WhatsApp Bot</b><span class="tag on">Free</span></div>
+  <div class="eyebrow" style="font-size:11px;margin-top:2px">Our other service</div>
+  <p class="sub" style="font-size:13px;margin-top:6px">A free WhatsApp bot with AI chat, view-once saving, social media downloads, stickers and group tools. Link your number in under a minute.</p></div></div>
+  <a class="btn ghost sm" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${BOT_URL}" target="_blank" rel="noopener noreferrer">Get the free bot →</a></div>`;
+}
+
 /* ---------- COINS ---------- */
 const COST=10;
 function sessionCostNote(){
@@ -415,6 +427,7 @@ home(){
   <h2>Grow your status</h2>${growthCard()}
   ${rc.length?`<h2>Recommended for you</h2><div style="display:grid;gap:12px">${rc.map(s=>sessionCard(s,false)).join('')}</div>`:''}
   <h2>Live activity</h2><div class="card">${activityRows()}</div>
+  <h2>More from Alpha Tech</h2>${botCard()}
   <h2>Live on Contact Boost</h2>${trustRow()}
   <div class="card" style="margin-top:14px"><b style="font-size:15px">How it works</b>
    <div class="perk"><em>1</em>Create a session or join a public one</div>
@@ -572,6 +585,7 @@ profile(){
    <button class="btn ghost sm" style="width:100%;margin-top:12px" data-act="removeMine">Remove all contacts I submitted</button>
    ${isAdmin()?'':'<button class="btn ghost sm" style="width:100%;margin-top:10px;color:var(--rose)" data-act="deleteAccount">Delete my account</button>'}</div>
   <div class="card" style="margin-top:12px"><a class="lnk" href="${CHANNEL}" target="_blank" rel="noopener noreferrer">Follow our WhatsApp channel →</a></div>
+  <div style="margin-top:12px">${botCard()}</div>
   <button class="btn ghost" style="width:100%;margin-top:12px" data-act="logout">Log out</button>`;
 }};
 /* ---------- ADMIN / STAFF ---------- */
@@ -712,7 +726,7 @@ const FAQ=[
 ['Are you affiliated with WhatsApp?',`No. Contact Boost is an independent service and is not affiliated with WhatsApp or Meta.`],
 ['How do I contact you?',`{{contact}}`]
 ];
-const footer=()=>`<div style="margin:36px 0 8px;padding-top:18px;border-top:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px;color:var(--mute)"><a class="lnk" style="color:var(--mute)" data-pg="privacy" role="button" tabindex="0">Privacy</a><a class="lnk" style="color:var(--mute)" data-pg="terms" role="button" tabindex="0">Terms</a><a class="lnk" style="color:var(--mute)" data-pg="faq" role="button" tabindex="0">FAQ</a><a class="lnk" style="color:var(--mute)" data-pg="stats" role="button" tabindex="0">Transparency</a><span>© ${new Date().getFullYear()} Contact Boost</span></div>`;
+const footer=()=>`<div style="margin:36px 0 8px;padding-top:18px;border-top:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px;color:var(--mute)"><a class="lnk" style="color:var(--mute)" data-pg="privacy" role="button" tabindex="0">Privacy</a><a class="lnk" style="color:var(--mute)" data-pg="terms" role="button" tabindex="0">Terms</a><a class="lnk" style="color:var(--mute)" data-pg="faq" role="button" tabindex="0">FAQ</a><a class="lnk" style="color:var(--mute)" data-pg="stats" role="button" tabindex="0">Transparency</a><a class="lnk" style="color:var(--mute)" href="https://alpha-xmd.vercel.app/" target="_blank" rel="noopener noreferrer">Free WhatsApp Bot</a><span>© ${new Date().getFullYear()} Contact Boost</span></div>`;
 FAQ.push(
 ['How do coins work?',`Everyone can create one session for free. Each extra session costs 10 coins. You earn 5 coins for every friend who joins with your invite link and uploads their first contact, so inviting 2 friends unlocks your next session. Up to 3 rewarded friends count per day.`],
 ['How do points and referrals work?',`Share your personal invite link from the Rewards page. You earn points for contributing and for friends who join, and your friend earns bonus points too. Points count towards badges and leaderboards.`],
