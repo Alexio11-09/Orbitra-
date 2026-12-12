@@ -143,6 +143,8 @@ nav button.on{color:var(--plasma)}
 @keyframes drift{from{transform:translate(0,0)}to{transform:translate(-40px,30px)}}
 @keyframes shine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 
+.nudge{border-color:rgba(245,165,36,.4);background:linear-gradient(180deg,rgba(245,165,36,.08),var(--c2));margin-bottom:12px;padding:16px}
+.nico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(245,165,36,.14);color:var(--solar)}
 .coinnote{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(37,211,102,.3);background:rgba(37,211,102,.07);color:var(--plasma);font-size:13px;margin-bottom:4px}
 .coinnote span{flex:1;color:var(--ink)}.coinnote.low{border-color:rgba(245,165,36,.45);background:rgba(245,165,36,.08);color:var(--solar)}
 .coinchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;margin-right:8px;border-radius:12px;border:1px solid rgba(245,165,36,.45);background:rgba(245,165,36,.1);color:var(--solar);font:600 14px var(--font);cursor:pointer}
@@ -326,6 +328,23 @@ function barsSvg(arr,color,label){
 }
 function bars(arr,color,label,tag){return `<div class="card fade" style="margin-top:12px"><div class="row2"><b style="font-size:14px">${label}</b><span class="tag">${tag||'14 days'}</span></div>${barsSvg(arr,color,label)}</div>`}
 const stat=(l,v,c)=>`<div class="card fade" style="padding:14px"><div style="color:var(--mute);font-size:12px">${l}</div><div class="stat" style="font-size:28px;color:${c||'var(--ink)'}">${nf(v)}</div></div>`;
+/* ---------- NUDGE: remind creators to share low-activity sessions ---------- */
+function isLow(s){
+  const now=Date.now(),age=now-new Date(s.starts_at);
+  return s.status==='open'&&s.moderation==='approved'&&new Date(s.expires_at)>now&&age>=0&&s.member_count<s.target&&pct(s.member_count,s.target)<20
+    &&(age>=864e5||(s.member_count===0&&age>=3*36e5));
+}
+function nudgeCards(){
+  const now=Date.now();
+  return S.mine.filter(s=>isLow(s)&&now-(+ls.get('nudge_'+s.id)||0)>12*36e5)
+    .sort((a,b)=>pct(a.member_count,a.target)-pct(b.member_count,b.target)).slice(0,2).map(s=>`<div class="card nudge fade">
+    <div style="display:flex;gap:12px;align-items:flex-start"><span class="nico">${ico('share',20)}</span>
+     <div style="flex:1"><b style="font-size:14px">Your session needs shares</b>
+      <div style="font-size:13px;color:var(--mute);margin-top:2px;line-height:1.5">"${esc(s.name)}" is only ${pct(s.member_count,s.target)}% full (${s.member_count} of ${s.target}). Post it in your groups and on your status to fill it faster.</div></div>
+     <a class="lnk" data-act="nudgeHide" data-id="${s.id}" style="color:var(--mute);font-size:18px" role="button" aria-label="Dismiss">×</a></div>
+    <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="nudgeShare" data-id="${s.id}">Share on WhatsApp</button><button class="btn sm ghost" data-act="nudgeImage" data-id="${s.id}">Share image</button></div></div>`).join('');
+}
+
 /* ---------- OUR OTHER SERVICE ---------- */
 const BOT_URL='https://alpha-xmd.vercel.app/';
 function botCard(){
@@ -357,7 +376,7 @@ function sessionCard(s,mine){
   const mod=s.moderation==='pending'?'Pending review':s.moderation==='rejected'?'Not approved':'';
   return `<div class="card sess fade">
     <div class="row2"><h3>${esc(s.name)}</h3><span style="display:flex;gap:6px;align-items:center">${s.featured?'<span class="badge">Featured</span>':''}<span class="tag on">${s.member_count}/${s.target}</span></span></div>
-    <small>by ${esc(s.owner_name)}${s.owner_verified?vbadge():''} · ${fmt(s.created_at)}${s.country&&s.country!=='Any'?' · from '+esc(s.country):''}${s.visibility==='private'?' · Private':''}${soon?' · starts in '+countdown(s.starts_at):''}${st?' · '+st:''}${mod?' · '+mod:''}</small>
+    <small>by ${esc(s.owner_name)}${s.owner_verified?vbadge():''} · ${fmt(s.created_at)}${s.country&&s.country!=='Any'?' · from '+esc(s.country):''}${s.visibility==='private'?' · Private':''}${soon?' · starts in '+countdown(s.starts_at):''}${st?' · '+st:''}${mod?' · '+mod:''}${mine&&isLow(s)?' · <span style="color:var(--solar)">needs shares</span>':''}</small>
     <div class="meter"><span style="width:${p}%"></span></div>
     <div class="acts"><button class="btn sm" data-open="${s.id}">Open</button>${mine?`<button class="btn sm ghost" data-copy="${s.id}">Copy link</button>`:''}</div></div>`;
 }
@@ -415,6 +434,7 @@ home(){
   const showAnn=S.ann&&ss.get('orb_ann')!==String(S.ann.id);
   const rc=recs(),canInstall=!isStandalone();
   return `${showAnn?`<div class="card fade" style="margin-bottom:12px;border-color:rgba(245,165,36,.4);display:flex;gap:10px;align-items:flex-start;padding:14px"><span style="color:var(--solar);margin-top:2px">${ico('mega')}</span><div style="flex:1;font-size:14px;line-height:1.5">${esc(S.ann.text)}</div><a class="lnk" data-act="dismissAnn" style="color:var(--mute)">×</a></div>`:''}
+  ${nudgeCards()}
   <div class="hero fade"><span class="eyebrow">${isStaff()?'Member view':fresh?'Welcome to Contact Boost':'Welcome back'}</span>
     <h1 style="margin-top:8px">${fresh?'Let\'s get you started, ':'Hi, '}${esc(S.profile?.name||'')}</h1>
     <p class="sub">${fresh?'Create your first session or join a public one. Every contact you swap is another viewer on your status.':'Collect contacts, swap files, grow your status views.'}</p>
@@ -940,6 +960,13 @@ const ACT={
     const v=parseInt($('#sv-in').value);if(isNaN(v)||v<0){toast('Enter a number of views');return}
     const {error}=await sb.from('status_logs').insert({user_id:S.user.id,views:v});if(error)throw error;
     await loadSlogs();toast('Logged. Keep it going!');render(true)})},
+  nudgeShare(t){const s=S.mine.find(x=>x.id===t.dataset.id);if(s)showShare('nudge',s,false)},
+  nudgeHide(t){ls.set('nudge_'+t.dataset.id,String(Date.now()));render(true)},
+  async nudgeImage(t){const s=S.mine.find(x=>x.id===t.dataset.id);if(!s)return;guard(t,async()=>{
+    const blob=await makeShareCard(s),f=new File([blob],'contact-boost-session.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:s.name,text:'Join this session: '+shareLink(s.id)});return}catch{}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();toast('Image saved. Post it on your status!');
+  })},
   getCoins(){showCoinsSheet()},
   coinsHelp(){showCoinsSheet()},
   copyRef(){navigator.clipboard.writeText(refLink()).then(()=>toast('Invite link copied'),()=>toast(refLink()))},
@@ -1040,22 +1067,23 @@ function showCoinsSheet(){
 /* ---------- SHARE TO WHATSAPP (after creating or joining a session) ---------- */
 function shareMsg(kind,s){
   const l=shareLink(s.id);
+  if(kind==='nudge')return `Join my VCF session "${s.name}" on Contact Boost. Upload your contact and we all get more WhatsApp status views: ${l}`;
   return kind==='created'
     ?`I just created a VCF session "${s.name}" on Contact Boost. Join and upload your contact so we can all boost our WhatsApp status views: ${l}`
     :`I just joined "${s.name}" on Contact Boost. Join us and upload your contact to boost your WhatsApp status views: ${l}`;
 }
-function showShare(kind,s){
+function showShare(kind,s,auto){
   const r=$('#modal-root');
   const enc=encodeURIComponent(shareMsg(kind,s)),wa=`https://wa.me/?text=${enc}`;
   const intent=pkg=>`intent://send?text=${enc}#Intent;scheme=whatsapp;package=${pkg};S.browser_fallback_url=${encodeURIComponent(wa)};end`;
   // try to open WhatsApp straight away; if the browser blocks it, the sheet below is the fallback
-  try{window.open(wa,'_blank','noopener')}catch{}
+  if(auto!==false){try{window.open(wa,'_blank','noopener')}catch{}}
   const btns=IS_ANDROID
     ?`<a class="btn wa mbtn" href="${intent('com.whatsapp')}">Share on WhatsApp</a><a class="btn ghost" style="display:block;text-decoration:none;margin-top:10px" href="${intent('com.whatsapp.w4b')}">Share on WhatsApp Business</a>`
     :`<a class="btn wa mbtn" href="${wa}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>`;
   r.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Share your session"><div class="mcard pad">
-   <div class="mic">${ico('share',26)}</div><span class="eyebrow">${kind==='created'?'Session created':'Contact uploaded'}</span>
-   <h2 style="margin:6px 0 6px;font-size:22px;letter-spacing:-.02em">${kind==='created'?'Share it to get it filled':'Share to fill it faster'}</h2>
+   <div class="mic">${ico('share',26)}</div><span class="eyebrow">${kind==='created'?'Session created':kind==='nudge'?'Share your session':'Contact uploaded'}</span>
+   <h2 style="margin:6px 0 6px;font-size:22px;letter-spacing:-.02em">${kind==='joined'?'Share to fill it faster':'Share it to get it filled'}</h2>
    <p class="sub" style="margin:0 0 18px">The faster this session fills, the sooner everyone can download the VCF and get more status views. Send it to your contacts and groups on WhatsApp.</p>
    ${btns}
    ${navigator.share?'<button class="btn ghost" id="sh-more" style="width:100%;margin-top:10px">More apps</button>':''}
