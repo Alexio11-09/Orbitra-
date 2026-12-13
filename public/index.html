@@ -145,6 +145,10 @@ nav button.on{color:var(--plasma)}
 
 .nudge{border-color:rgba(245,165,36,.4);background:linear-gradient(180deg,rgba(245,165,36,.08),var(--c2));margin-bottom:12px;padding:16px}
 .nico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(245,165,36,.14);color:var(--solar)}
+#page.sfr{animation:sfr .28s cubic-bezier(.2,.8,.2,1)}
+#page.sfl{animation:sfl .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes sfr{from{opacity:.2;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes sfl{from{opacity:.2;transform:translateX(-36px)}to{opacity:1;transform:none}}
 .coinnote{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(37,211,102,.3);background:rgba(37,211,102,.07);color:var(--plasma);font-size:13px;margin-bottom:4px}
 .coinnote span{flex:1;color:var(--ink)}.coinnote.low{border-color:rgba(245,165,36,.45);background:rgba(245,165,36,.08);color:var(--solar)}
 .coinchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;margin-right:8px;border-radius:12px;border:1px solid rgba(245,165,36,.45);background:rgba(245,165,36,.1);color:var(--solar);font:600 14px var(--font);cursor:pointer}
@@ -1014,11 +1018,7 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-go],[data-filter],[data-open],[data-copy],[data-auth],[data-act],[data-rm],[data-vis],[data-atab],[data-aa],[data-pg],[data-rtab],[data-lb],[data-th],[data-nlink],[data-bk]');
   if(!t)return;const d=t.dataset;
   if(d.pg){if(d.pg==='back'){S.page=null;history.replaceState(null,'',location.pathname)}else{S.page=d.pg;history.replaceState(null,'','#p='+d.pg);if(d.pg==='stats'&&configured)loadPStats().then(()=>render(true))}render()}
-  else if(d.go){S.page=null;S.sess=null;S.tab=d.go;
-    if(d.go==='admin')adminTab(S.admin.tab);
-    else if(d.go==='rewards'){render();Promise.all([loadMyStats(),loadLb(),loadCoinTx(),loadProfile()]).then(()=>render(true))}
-    else if(d.go==='inbox'){render();loadNotifs().then(()=>{render(true);updateHeader()})}
-    else render()}
+  else if(d.go){goTab(d.go)}
   else if(d.filter){S.filter=d.filter;render()}
   else if(d.auth){S.authMode=d.auth;render()}
   else if(d.vis){S.vis=d.vis;[...$('#vis').children].forEach(x=>x.classList.toggle('on',x===t))}
@@ -1158,6 +1158,46 @@ function maybeTour(){
   draw();
 }
 
+/* ---------- SWIPE BETWEEN PAGES ---------- */
+function slideIn(dir){const pg=$('#page');pg.classList.remove('sfr','sfl');void pg.offsetWidth;pg.classList.add(dir>0?'sfr':'sfl');setTimeout(()=>pg.classList.remove('sfr','sfl'),320)}
+function goTab(k,dir){
+  S.page=null;S.sess=null;S.tab=k;
+  if(k==='admin')adminTab(S.admin.tab);
+  else if(k==='rewards'){render();Promise.all([loadMyStats(),loadLb(),loadCoinTx(),loadProfile()]).then(()=>render(true))}
+  else if(k==='inbox'){render();loadNotifs().then(()=>{render(true);updateHeader()})}
+  else render();
+  if(dir)slideIn(dir);
+}
+function initSwipe(){
+  let sx=0,sy=0,st=0,active=false;
+  const blocked=el=>{
+    while(el&&el.id!=='view'&&el!==document.body){
+      if(['INPUT','SELECT','TEXTAREA'].includes(el.tagName))return true;
+      if(el.classList&&(el.classList.contains('pill-row')||el.classList.contains('seg')))return true;
+      const cs=getComputedStyle(el);
+      if((cs.overflowX==='auto'||cs.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+2)return true;
+      el=el.parentElement;
+    }
+    return false;
+  };
+  const v=$('#view');
+  v.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){active=false;return}
+    const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();
+    active=sx>24&&sx<innerWidth-24&&!blocked(e.target);   // ignore the screen edges (Android back gesture)
+  },{passive:true});
+  v.addEventListener('touchend',e=>{
+    if(!active)return;active=false;
+    if(!S.user||!S.profile||S.sess||S.page||$('#modal-root').innerHTML)return;
+    const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-st>700)return;
+    const order=[...(isStaff()?['admin']:[]),'home','pub','create','rewards','profile'];
+    const i=order.indexOf(S.tab),j=i+(dx<0?1:-1);
+    if(i<0||j<0||j>=order.length)return;
+    goTab(order[j],dx<0?1:-1);
+  },{passive:true});
+}
+
 /* ---------- BOOT ---------- */
 async function handleAuth(ev,sess){
   if(ev==='TOKEN_REFRESHED')return;
@@ -1168,6 +1208,7 @@ async function handleAuth(ev,sess){
   if(S.user){S.loading=true;try{await loadAll()}catch(e){toast('Could not load your data')}}
   else{S.profile=null;S.mine=[];S.pub=[];S.joined=[];S.sess=null;S.loaded=false;S.tab='home';S.ov=null;S.notifs=[];S.unread=0;S.mystats=null;loadPStats().then(()=>render(true))}
   S.loading=false;render();setTimeout(maybeTour,400);
+  if(S.user&&('ontouchstart' in window)&&!ls.get('cb_swipe_tip')){setTimeout(()=>{toast('Tip: swipe left or right to switch pages');ls.set('cb_swipe_tip','1')},3500)}
 }
 async function boot(){
   render();
@@ -1435,6 +1476,7 @@ function initChill(opts){
 }
 
 initChill({bottomMobile:'calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))',leftDesktop:'calc(var(--side) + 16px)'});
+initSwipe();
 initGL();boot();
 </script>
 </body>
