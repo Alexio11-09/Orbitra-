@@ -164,6 +164,10 @@ nav button.on{color:var(--plasma)}
 @keyframes sfr{from{opacity:.2;transform:translateX(36px)}to{opacity:1;transform:none}}
 @keyframes sfl{from{opacity:.2;transform:translateX(-36px)}to{opacity:1;transform:none}}
 .hb{margin-bottom:12px}.hb-top{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:5px}.hb-top span:first-child{color:var(--ink)}.hb-top b{font-weight:700}.hb-top em{font-style:normal;color:var(--mute);margin-left:4px}.hb-track{height:9px;border-radius:9px;background:var(--edge);overflow:hidden}.hb-track i{display:block;height:100%;border-radius:9px;transition:width .6s}
+.xmas.card,.card.xmas{border-color:rgba(214,40,40,.45);background:linear-gradient(135deg,rgba(214,40,40,.16),rgba(37,211,102,.1) 70%,var(--c2));margin-bottom:12px}
+.xtag{display:inline-block;font:600 12px var(--font);padding:4px 11px;border-radius:20px;background:#d62828;color:#fff}
+body.xmas .brand,body.xmas .nav-brand{position:relative}
+body.xmas .brand::before,body.xmas .nav-brand::before{content:'';position:absolute;left:-8px;top:-9px;width:26px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath d='M4 28C6 12 16 4 30 6c-4 4-5 8-4 14 3 1 6 4 8 8z' fill='%23d62828'/%3E%3Crect x='2' y='25' width='34' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='31' cy='6' r='5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(-16deg);z-index:2}
 .coinnote{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(37,211,102,.3);background:rgba(37,211,102,.07);color:var(--plasma);font-size:13px;margin-bottom:4px}
 .coinnote span{flex:1;color:var(--ink)}.coinnote.low{border-color:rgba(245,165,36,.45);background:rgba(245,165,36,.08);color:var(--solar)}
 .coinchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;margin-right:8px;border-radius:12px;border:1px solid rgba(245,165,36,.45);background:rgba(245,165,36,.1);color:var(--solar);font:600 14px var(--font);cursor:pointer}
@@ -364,6 +368,32 @@ function nudgeCards(){
     <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="nudgeShare" data-id="${s.id}">Share on WhatsApp</button><button class="btn sm ghost" data-act="nudgeImage" data-id="${s.id}">Share image</button></div></div>`).join('');
 }
 
+/* ---------- CHRISTMAS (automatic: only active 1 Dec to 2 Jan, then switches itself off) ---------- */
+const XMAS=(()=>{const d=new Date(),m=d.getMonth(),n=d.getDate();return (m===11&&n>=1)||(m===0&&n<=2)})();
+function xmasCard(){
+  if(!XMAS)return '';
+  const now=new Date(),y=now.getMonth()===0?now.getFullYear()-1:now.getFullYear();
+  const days=Math.ceil((new Date(y,11,25,23,59)-now)/864e5);
+  const tag=days>1?`${days} days to Christmas`:days===1?'1 day to Christmas':days===0?'Merry Christmas!':'Happy holidays';
+  return `<div class="card xmas fade"><span class="xtag">${tag}</span><b style="font-size:16px;display:block;margin-top:8px">Season's greetings from Contact Boost</b>
+   <p style="font-size:13px;color:var(--soft);margin:4px 0 12px;line-height:1.55">Share a session with your people this Christmas and grow your status views together. Invite a friend and earn coins too.</p>
+   <div class="acts"><button class="btn sm" data-act="shareRef">Share Contact Boost</button><button class="btn sm ghost" data-go="pub">Join a session</button></div></div>`;
+}
+function initXmas(){
+  if(!XMAS)return;
+  document.body.classList.add('xmas');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none';document.body.appendChild(c);
+  const g=c.getContext('2d');if(!g)return;let W,H,fl=[];
+  const size=()=>{W=c.width=innerWidth;H=c.height=innerHeight;fl=Array.from({length:Math.min(70,Math.round(W/16))},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2.2+.8,v:Math.random()*.7+.3,s:Math.random()*Math.PI*2}))};
+  size();addEventListener('resize',size);
+  (function loop(){
+    requestAnimationFrame(loop);if(document.hidden)return;
+    g.clearRect(0,0,W,H);g.fillStyle='rgba(255,255,255,.75)';
+    for(const f of fl){f.y+=f.v;f.s+=.012;f.x+=Math.sin(f.s)*.4;if(f.y>H+5){f.y=-5;f.x=Math.random()*W}g.beginPath();g.arc(f.x,f.y,f.r,0,6.283);g.fill()}
+  })();
+}
+
 /* ---------- OUR OTHER SERVICE ---------- */
 const BOT_URL='https://alpha-xmd.vercel.app/';
 function botCard(){
@@ -454,6 +484,7 @@ home(){
   const rc=recs(),canInstall=!isStandalone();
   return `${showAnn?`<div class="card fade" style="margin-bottom:12px;border-color:rgba(245,165,36,.4);display:flex;gap:10px;align-items:flex-start;padding:14px"><span style="color:var(--solar);margin-top:2px">${ico('mega')}</span><div style="flex:1;font-size:14px;line-height:1.5">${esc(S.ann.text)}</div><a class="lnk" data-act="dismissAnn" style="color:var(--mute)">×</a></div>`:''}
   ${nudgeCards()}
+  ${xmasCard()}
   <div class="hero fade"><span class="eyebrow">${isStaff()?'Member view':fresh?'Welcome to Contact Boost':'Welcome back'}</span>
     <h1 style="margin-top:8px">${fresh?'Let\'s get you started, ':'Hi, '}${esc(S.profile?.name||'')}</h1>
     <p class="sub">${fresh?'Create your first session or join a public one. Every contact you swap is another viewer on your status.':'Collect contacts, swap files, grow your status views.'}</p>
@@ -1576,6 +1607,7 @@ function initChill(opts){
 }
 
 initChill({bottomMobile:'calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))',leftDesktop:'calc(var(--side) + 16px)'});
+initXmas();
 initSwipe();
 initGL();boot();
 </script>
