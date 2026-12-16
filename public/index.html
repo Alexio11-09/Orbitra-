@@ -163,6 +163,7 @@ nav button.on{color:var(--plasma)}
 #page.sfl{animation:sfl .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes sfr{from{opacity:.2;transform:translateX(36px)}to{opacity:1;transform:none}}
 @keyframes sfl{from{opacity:.2;transform:translateX(-36px)}to{opacity:1;transform:none}}
+.hb{margin-bottom:12px}.hb-top{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:5px}.hb-top span:first-child{color:var(--ink)}.hb-top b{font-weight:700}.hb-top em{font-style:normal;color:var(--mute);margin-left:4px}.hb-track{height:9px;border-radius:9px;background:var(--edge);overflow:hidden}.hb-track i{display:block;height:100%;border-radius:9px;transition:width .6s}
 .coinnote{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(37,211,102,.3);background:rgba(37,211,102,.07);color:var(--plasma);font-size:13px;margin-bottom:4px}
 .coinnote span{flex:1;color:var(--ink)}.coinnote.low{border-color:rgba(245,165,36,.45);background:rgba(245,165,36,.08);color:var(--solar)}
 .coinchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;margin-right:8px;border-radius:12px;border:1px solid rgba(245,165,36,.45);background:rgba(245,165,36,.1);color:var(--solar);font:600 14px var(--font);cursor:pointer}
@@ -254,7 +255,7 @@ const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
 /* ---------- STATE ---------- */
 const S={page:null,tab:'home',user:null,profile:null,mine:[],pub:[],joined:[],filter:'all',sess:null,sstats:null,members:[],authMode:'login',loading:true,recovery:false,pending:null,vis:'public',loaded:false,
   ov:null,ann:null,pstats:null,editing:false,notifs:[],unread:0,mystats:null,rewTab:'overview',lb:{kind:'creators',days:7,rows:[],loading:false},activity:[],downloads:[],slogs:[],coinTx:[],installEvt:null,apk:false,
-  admin:{tab:'overview',stats:null,sessions:[],users:[],reports:[],ann:[],pending:[],block:[],audit:[],settings:{},pcount:0,loading:false}};
+  admin:{tab:'overview',stats:null,sessions:[],users:[],reports:[],ann:[],pending:[],block:[],audit:[],settings:{},pcount:0,range:30,an:null,loading:false}};
 const mt=location.hash.match(/s=([0-9a-fA-F-]{36})/);if(mt)S.pending=mt[1];
 const pm=location.hash.match(/p=(privacy|terms|faq|stats)/);if(pm)S.page=pm[1];
 const rm=location.hash.match(/ref=([a-zA-Z0-9]{4,16})/);if(rm){ls.set('cb_ref',rm[1].toLowerCase());S.authMode='signup'}
@@ -669,6 +670,53 @@ broadcast(){
 audit(){
   return `<div class="card">${S.admin.audit.map(x=>`<div class="kv"><span><b style="color:var(--ink)">${esc(x.actor_name)}</b> · ${esc(x.action)}${x.target?' · '+esc(x.target):''}</span><span style="font-size:12px">${new Date(x.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></div>`).join('')||'<div class="empty">No actions logged yet.</div>'}</div>`;
 }};
+
+let _rn=null;
+function cname(code){
+  if(!code||code==='??')return 'Unknown';
+  try{_rn=_rn||new Intl.DisplayNames(['en'],{type:'region'});return _rn.of(code)||code}catch(e){return code}
+}
+function hbars(rows,color){
+  const total=rows.reduce((a,r)=>a+r.n,0)||1,max=Math.max(1,...rows.map(r=>r.n));
+  if(!rows.length)return '<div class="empty" style="padding:14px">No data yet.</div>';
+  return rows.map(r=>{const pc=r.n/total*100;return `<div class="hb"><div class="hb-top"><span>${esc(r.label)}</span><span><b>${nf(r.n)}</b> <em>${pc<10?pc.toFixed(1):Math.round(pc)}%</em></span></div><div class="hb-track"><i style="width:${(r.n/max*100).toFixed(1)}%;background:${color}"></i></div></div>`}).join('');
+}
+function topN(rows,n){
+  const top=rows.slice(0,n),rest=rows.slice(n).reduce((a,r)=>a+r.n,0);
+  return rest?[...top,{label:'Other',n:rest}]:top;
+}
+const fmtHour=h=>{const x=((h%24)+24)%24;return (x%12||12)+(x<12?' AM':' PM')};
+A.analytics=function(){
+  const a=S.admin.an,R=S.admin.range;
+  const pills=`<div class="pill-row" style="margin-bottom:14px">${[[7,'7 days'],[30,'30 days'],[90,'90 days'],['all','All time']].map(([v,l])=>`<button class="tag ${String(R===null?'all':R)===String(v)?'on':''}" data-ar="${v}">${l}</button>`).join('')}</div>`;
+  if(!a)return pills+'<div class="empty">No data yet.</div>';
+  const vc=topN(a.countries.map(c=>({label:cname(c.code),n:c.n})),10);
+  const cc=topN(a.contact_countries.map(c=>({label:cname(c.code),n:c.n})),10);
+  const sc=topN(a.session_countries.map(c=>({label:c.name,n:c.n})),8);
+  const dev=a.devices.map(d=>({label:({mobile:'Mobile browser',desktop:'Desktop',app:'Installed app',unknown:'Unknown'})[d.k]||d.k,n:d.n}));
+  const src=a.sources.map(d=>({label:d.k==='direct'?'Direct / WhatsApp':d.k.charAt(0).toUpperCase()+d.k.slice(1),n:d.n}));
+  const offset=Math.round(-new Date().getTimezoneOffset()/60);
+  const hrs=Array.from({length:24},(_,h)=>a.hours[(h-offset+48)%24]||0);
+  const peak=hrs.indexOf(Math.max(...hrs)),hasHours=Math.max(...hrs)>0;
+  const f=a.funnel,steps=[['Visitors',f.visitors],['Signed up',f.users],['Created a session',f.creators],['Contributed a contact',f.contributors]];
+  const topCountry=vc[0]&&vc[0].label!=='Other'?vc[0]:null,totalV=a.countries.reduce((x,c)=>x+c.n,0)||1;
+  return pills+`<div class="grid2 wide">${stat('Visitors',a.visitors,'var(--plasma)')}${stat('New today',a.new_today)}${stat('Returning today',a.returning_today,'var(--solar)')}${stat('Countries',a.countries.filter(c=>c.code!=='??').length)}</div>
+  ${topCountry?`<div class="card fade" style="margin-top:12px;display:flex;gap:12px;align-items:center"><span style="color:var(--plasma)">${ico('pub',22)}</span><div style="font-size:14px;line-height:1.5"><b>${esc(topCountry.label)}</b> is your top country with <b>${Math.round(topCountry.n/totalV*100)}%</b> of visitors (${nf(topCountry.n)}).</div></div>`:''}
+  <div class="card fade" style="margin-top:12px"><div class="row2"><b style="font-size:15px">Visitors by country</b><span class="tag">${R===null?'All time':R+' days'}</span></div><div style="margin-top:12px">${hbars(vc,'linear-gradient(90deg,#25d366,#3b82f6)')}</div></div>
+  <div class="card fade" style="margin-top:12px"><b style="font-size:15px">Where contributors are from</b><p class="hint" style="margin:2px 0 10px">Based on the country code of the phone numbers people upload.</p>${hbars(cc,'linear-gradient(90deg,#f5a524,#25d366)')}</div>
+  <div class="card fade" style="margin-top:12px"><b style="font-size:15px">Where sessions are from</b><p class="hint" style="margin:2px 0 10px">The country creators chose for their session.</p>${hbars(sc,'linear-gradient(90deg,#3b82f6,#8b5cf6)')}</div>
+  <div class="grid2" style="margin-top:12px;align-items:start"><div class="card fade"><b style="font-size:15px">Devices</b><div style="margin-top:12px">${hbars(dev,'#3b82f6')}</div></div>
+  <div class="card fade"><b style="font-size:15px">Traffic sources</b><div style="margin-top:12px">${hbars(src,'#25d366')}</div>
+  <p class="hint" style="margin-top:8px">Tag any link with <b>?src=channel</b> (or group, status) to track it.</p></div></div>
+  <div class="card fade" style="margin-top:12px"><div class="row2"><b style="font-size:15px">Busiest hours</b>${hasHours?`<span class="tag on">Peak ${fmtHour(peak)}</span>`:''}</div>
+   ${barsSvg(hrs,'#3b82f6','Visitors by hour of day')}
+   <div class="row2" style="font-size:11px;color:var(--mute);margin-top:4px"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div><p class="hint">Shown in your local time. Based on when each visitor first arrived each day.</p></div>
+  <div class="card fade" style="margin-top:12px"><b style="font-size:15px">Signup funnel</b><p class="hint" style="margin:2px 0 10px">How visitors turn into active members (all time).</p>
+   ${steps.map(([l,n],i)=>{const base=steps[0][1]||1,prev=i?steps[i-1][1]:null;return `<div class="hb"><div class="hb-top"><span>${l}</span><span><b>${nf(n)}</b> <em>${Math.round(n/base*100)}%</em></span></div><div class="hb-track"><i style="width:${Math.min(100,n/base*100).toFixed(1)}%;background:linear-gradient(90deg,#25d366,#3b82f6)"></i></div>${i&&prev?`<div class="hint" style="margin:2px 0 8px">${Math.round(n/prev*100)}% of the previous step</div>`:''}</div>`}).join('')}</div>
+  <div class="grid2" style="margin-top:12px;align-items:start"><div class="card fade"><b style="font-size:15px">Top sessions</b>${a.top_sessions.map(x=>`<div class="kv"><span>${esc(x.name)}</span><span>${x.n}/${x.target}</span></div>`).join('')||'<div class="empty" style="padding:14px">No sessions yet.</div>'}</div>
+  <div class="card fade"><b style="font-size:15px">Top inviters</b>${a.top_referrers.map(x=>`<div class="kv"><span>${esc(x.name)}</span><span>${x.n} friend${x.n===1?'':'s'}</span></div>`).join('')||'<div class="empty" style="padding:14px">No referrals yet.</div>'}</div></div>
+  <div class="grid2" style="margin-top:12px"><button class="btn ghost" data-aa="csvCountries">Export countries CSV</button><button class="btn ghost" data-aa="csvSessions">Export sessions CSV</button></div>`;
+};
 function sessRows(q){
   q=q.toLowerCase();
   const l=S.admin.sessions.filter(s=>!q||s.name.toLowerCase().includes(q)||(s.owner_name||'').toLowerCase().includes(q));
@@ -688,7 +736,7 @@ function userRows(q){
 }
 V.admin=function(){
   const a=S.admin;
-  const pills=isAdmin()?[['overview','Overview'],['moderation','Moderation'],['sessions','Sessions'],['users','Users'],['reports','Reports'],['safety','Safety'],['broadcast','Broadcast'],['audit','Audit log']]:[['moderation','Moderation'],['sessions','Sessions'],['reports','Reports']];
+  const pills=isAdmin()?[['overview','Overview'],['analytics','Analytics'],['moderation','Moderation'],['sessions','Sessions'],['users','Users'],['reports','Reports'],['safety','Safety'],['broadcast','Broadcast'],['audit','Audit log']]:[['moderation','Moderation'],['sessions','Sessions'],['reports','Reports']];
   const badge=k=>k==='moderation'&&a.pcount?` (${a.pcount})`:k==='reports'&&a.rcount?` (${a.rcount})`:'';
   return `<div class="hero fade" style="padding:18px"><span class="eyebrow">${isAdmin()?'Control center':'Moderator panel'}</span><h1 style="margin-top:8px;font-size:26px">${isAdmin()?'Platform overview':'Keep the community safe'}</h1><p class="sub">Everything happening on Contact Boost, live.</p></div>
   <div class="pill-row" style="margin:14px 0">${pills.map(([k,l])=>`<button class="tag ${a.tab===k?'on':''}" data-atab="${k}">${l}${badge(k)}</button>`).join('')}</div>
@@ -700,6 +748,7 @@ async function loadAdmin(){
     const pc=await sb.from('sessions').select('id',{count:'exact',head:true}).eq('moderation','pending');a.pcount=pc.count||0;
     const rr=await sb.rpc('admin_list_reports');if(!rr.error){a.reports=rr.data||[];a.rcount=a.reports.filter(x=>x.status==='open').length}
     if(t==='overview'){const {data,error}=await sb.rpc('admin_stats');if(error)throw error;a.stats=data}
+    if(t==='analytics'){const {data,error}=await sb.rpc('admin_analytics',{p_days:a.range});if(error)throw error;a.an=data}
     if(t==='moderation'){const {data,error}=await sb.from('sessions').select('*').eq('moderation','pending').order('created_at',{ascending:true});if(error)throw error;a.pending=data||[];if(isAdmin()){const r=await sb.rpc('admin_get_settings');a.settings=r.data||{}}}
     if(t==='sessions'){const {data,error}=await sb.from('sessions').select('*').order('created_at',{ascending:false}).limit(300);if(error)throw error;a.sessions=data||[]}
     if(t==='users'){const {data,error}=await sb.rpc('admin_list_users',{p_limit:300});if(error)throw error;a.users=data||[]}
@@ -723,7 +772,7 @@ const contactLine=()=>`You can reach us through our <a class="lnk" href="${CHANN
 const LEGAL={
 privacy:{title:'Privacy Policy',updated:'8 December 2026',sections:[
 ['1. Who we are',[`Contact Boost (“we”, “us”) runs a website where people create and join VCF sessions, submit a contact, and download a shared contact file so they can save each other’s numbers and see each other’s WhatsApp status updates. This policy explains what we collect, why, and the choices you have. {{contact}}`]],
-['2. What we collect',[`<ul><li><b>Account details:</b> your name, email address and password. Passwords are handled by our authentication provider and are never stored in readable form.</li><li><b>Profile photo (optional):</b> only if you upload one.</li><li><b>Sessions you create:</b> session name, target size, duration, optional prefix, optional WhatsApp group link, visibility and optional country.</li><li><b>Contacts you submit:</b> the name, phone number and optional email you enter when you upload a contact to a session.</li><li><b>Rewards and activity:</b> your personal referral code, points, badges and streaks, notifications sent to you, your download history, and any status-view numbers you choose to log in the growth tracker. These are visible only to you, except that your name, photo and score can appear on public leaderboards.</li><li><b>Usage data:</b> a random anonymous visitor ID stored in your browser (one record per day) and per-session view counts. We use these to show session owners and the platform team simple statistics. We do not use advertising trackers.</li><li><b>Technical data:</b> our hosting and infrastructure providers may log IP addresses and device information for security and reliability.</li></ul>`]],
+['2. What we collect',[`<ul><li><b>Account details:</b> your name, email address and password. Passwords are handled by our authentication provider and are never stored in readable form.</li><li><b>Profile photo (optional):</b> only if you upload one.</li><li><b>Sessions you create:</b> session name, target size, duration, optional prefix, optional WhatsApp group link, visibility and optional country.</li><li><b>Contacts you submit:</b> the name, phone number and optional email you enter when you upload a contact to a session.</li><li><b>Rewards and activity:</b> your personal referral code, points, badges and streaks, notifications sent to you, your download history, and any status-view numbers you choose to log in the growth tracker. These are visible only to you, except that your name, photo and score can appear on public leaderboards.</li><li><b>Usage data:</b> a random anonymous visitor ID stored in your browser (one record per day), your approximate country (not your city), your device type, where you came from, and per-session view counts. We estimate your country from your browser settings or a country lookup, and we never store your IP address. We use these to show session owners and the platform team simple statistics. We do not use advertising trackers.</li><li><b>Technical data:</b> our hosting and infrastructure providers may log IP addresses and device information for security and reliability.</li></ul>`]],
 ['3. How we use your information',[`We use your information to run your account, create and manage sessions, enforce the rules of each session (for example, unlocking downloads only after a session is full), keep the platform safe, prevent abuse and spam, and improve the service. We do not sell your personal information and we do not show advertising.`]],
 ['4. Who can see your contact',[`This is the most important part. When you upload a contact to a session, the name, phone number and optional email you entered become part of that session’s contact list. Once the session is full, <b>every person who contributed a contact to that session can download the list</b> as a VCF file. The session owner and platform administrators can also view the contacts in sessions for moderation. People who download the file keep their own copy, and we cannot delete files that are already saved on someone else’s device. Only submit a number you are happy to share with the other members of that session.`]],
 ['5. Service providers',[`We rely on trusted providers to operate the service: a database, authentication and file-storage provider (Supabase), a web hosting provider, and content delivery networks that serve fonts and code libraries to your browser. These providers process data on our behalf and may be located outside your country. Third-party links, such as our WhatsApp channel, are governed by their own privacy policies.`]],
@@ -1023,13 +1072,14 @@ const AA={
   async blockrm(b){const {error}=await sb.rpc('admin_block_remove',{p_id:+b.dataset.id});if(error)throw error;await loadAdmin();render(true)},
   async annadd(b){const t=$('#b-text').value.trim();if(t.length<3){toast('Write a message first');return}const {error}=await sb.from('announcements').insert({text:t});if(error)throw error;toast('Announcement posted');await loadAdmin();await loadAnn();render(true)},
   async anndel(b){const {error}=await sb.from('announcements').delete().eq('id',b.dataset.id);if(error)throw error;await loadAdmin();await loadAnn();render(true)},
+  csvCountries(){const a=S.admin.an;if(!a){toast('Open Analytics first');return}csv('countries.csv',[...a.countries.map(c=>({type:'visitors',country:cname(c.code),count:c.n})),...a.contact_countries.map(c=>({type:'contributors',country:cname(c.code),count:c.n}))])},
   csvUsers(){csv('users.csv',S.admin.users.map(u=>({name:u.name,email:u.email,joined:u.created_at,verified:u.verified,banned:u.banned,sessions:u.sessions,contacts:u.contributed,referrals:u.referrals,points:u.points})))},
   csvSessions(){csv('sessions.csv',S.admin.sessions.map(s=>({name:s.name,owner:s.owner_name,created:s.created_at,visibility:s.visibility,status:s.status,moderation:s.moderation,members:s.member_count,target:s.target,featured:s.featured})))}
 };
 
 /* ---------- EVENTS ---------- */
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-go],[data-filter],[data-open],[data-copy],[data-auth],[data-act],[data-rm],[data-vis],[data-atab],[data-aa],[data-pg],[data-rtab],[data-lb],[data-th],[data-nlink],[data-bk]');
+  const t=e.target.closest('[data-go],[data-filter],[data-open],[data-copy],[data-auth],[data-act],[data-rm],[data-vis],[data-atab],[data-aa],[data-pg],[data-ar],[data-rtab],[data-lb],[data-th],[data-nlink],[data-bk]');
   if(!t)return;const d=t.dataset;
   if(d.pg){if(d.pg==='back'){S.page=null;history.replaceState(null,'',location.pathname)}else{S.page=d.pg;history.replaceState(null,'','#p='+d.pg);if(d.pg==='stats'&&configured)loadPStats().then(()=>render(true))}render()}
   else if(d.go){goTab(d.go)}
@@ -1038,6 +1088,7 @@ document.addEventListener('click',async e=>{
   else if(d.vis){S.vis=d.vis;[...$('#vis').children].forEach(x=>x.classList.toggle('on',x===t))}
   else if(d.bk){[...$('#bk').children].forEach(x=>x.classList.toggle('on',x===t))}
   else if(d.th){setTheme(d.th);render(true)}
+  else if(d.ar){S.admin.range=d.ar==='all'?null:+d.ar;adminTab('analytics')}
   else if(d.rtab){S.rewTab=d.rtab;render(true);if(d.rtab==='leaderboard')loadLb().then(()=>render(true))}
   else if(d.lb){const [k,v]=d.lb.split(':');if(k==='kind')S.lb.kind=v;else S.lb.days=v==='all'?null:+v;S.lb.loading=true;render(true);loadLb().then(()=>render(true))}
   else if(d.nlink){const m=d.nlink.match(/s=([0-9a-fA-F-]{36})/);if(d.nid)sb.from('notifications').update({read:true}).eq('id',d.nid).then(()=>loadNotifs().then(updateHeader));S.page=null;if(m)await openSession(m[1])}
@@ -1212,6 +1263,41 @@ function initSwipe(){
   },{passive:true});
 }
 
+/* ---------- VISITOR ANALYTICS (country, device, source only. No IP or city is stored) ---------- */
+const TZ2C={"Africa/Lagos":"NG","Africa/Accra":"GH","Africa/Nairobi":"KE","Africa/Harare":"ZW","Africa/Johannesburg":"ZA","Africa/Lusaka":"ZM","Africa/Kampala":"UG","Africa/Dar_es_Salaam":"TZ","Africa/Addis_Ababa":"ET","Africa/Cairo":"EG","Africa/Casablanca":"MA","Africa/Algiers":"DZ","Africa/Tunis":"TN","Africa/Abidjan":"CI","Africa/Dakar":"SN","Africa/Douala":"CM","Africa/Maputo":"MZ","Africa/Gaborone":"BW","Africa/Windhoek":"NA","Africa/Blantyre":"MW","Africa/Kigali":"RW","Africa/Kinshasa":"CD","Africa/Lubumbashi":"CD","Africa/Luanda":"AO","Africa/Lome":"TG","Africa/Monrovia":"LR","Africa/Freetown":"SL","Africa/Khartoum":"SD","Africa/Mogadishu":"SO","Africa/Bamako":"ML","Africa/Ouagadougou":"BF","Africa/Niamey":"NE","Africa/Porto-Novo":"BJ","Africa/Libreville":"GA","Africa/Brazzaville":"CG","Africa/Maseru":"LS","Africa/Mbabane":"SZ","Africa/Juba":"SS","Indian/Mauritius":"MU","Indian/Antananarivo":"MG","Europe/London":"GB","Europe/Dublin":"IE","Europe/Paris":"FR","Europe/Berlin":"DE","Europe/Madrid":"ES","Europe/Rome":"IT","Europe/Amsterdam":"NL","Europe/Lisbon":"PT","Europe/Brussels":"BE","Europe/Zurich":"CH","Europe/Stockholm":"SE","Europe/Warsaw":"PL","Europe/Moscow":"RU","Europe/Kiev":"UA","Europe/Kyiv":"UA","Europe/Istanbul":"TR","America/New_York":"US","America/Chicago":"US","America/Denver":"US","America/Los_Angeles":"US","America/Toronto":"CA","America/Mexico_City":"MX","America/Sao_Paulo":"BR","America/Bogota":"CO","America/Lima":"PE","America/Argentina/Buenos_Aires":"AR","Asia/Kolkata":"IN","Asia/Calcutta":"IN","Asia/Karachi":"PK","Asia/Dhaka":"BD","Asia/Colombo":"LK","Asia/Kathmandu":"NP","Asia/Dubai":"AE","Asia/Riyadh":"SA","Asia/Qatar":"QA","Asia/Kuwait":"KW","Asia/Tehran":"IR","Asia/Baghdad":"IQ","Asia/Jerusalem":"IL","Asia/Singapore":"SG","Asia/Kuala_Lumpur":"MY","Asia/Jakarta":"ID","Asia/Manila":"PH","Asia/Bangkok":"TH","Asia/Ho_Chi_Minh":"VN","Asia/Shanghai":"CN","Asia/Hong_Kong":"HK","Asia/Tokyo":"JP","Asia/Seoul":"KR","Australia/Sydney":"AU","Australia/Melbourne":"AU","Australia/Perth":"AU","Pacific/Auckland":"NZ"};
+async function detectCountry(){
+  const c=ss.get('cb_country');if(c)return c;
+  let code=null;
+  try{
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),2500);
+    const r=await fetch('https://www.cloudflare.com/cdn-cgi/trace',{signal:ctl.signal,cache:'no-store'});clearTimeout(t);
+    const m=(await r.text()).match(/^loc=([A-Z]{2})$/m);if(m&&m[1]!=='XX')code=m[1];
+  }catch(e){}
+  if(!code){try{code=TZ2C[Intl.DateTimeFormat().resolvedOptions().timeZone]||null}catch(e){}}
+  if(code)ss.set('cb_country',code);
+  return code;
+}
+function detectSource(){
+  try{
+    const q=new URLSearchParams(location.search),t=(q.get('src')||q.get('utm_source')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,20);
+    if(t)return t;
+    if(document.referrer){
+      const h=new URL(document.referrer).hostname.replace(/^www\./,'');
+      if(h===location.hostname)return null;
+      const map=[['whatsapp','whatsapp'],['wa.me','whatsapp'],['t.me','telegram'],['telegram','telegram'],['facebook','facebook'],['fb.com','facebook'],['instagram','instagram'],['twitter','x'],['t.co','x'],['x.com','x'],['google','google'],['bing','bing'],['tiktok','tiktok'],['youtube','youtube'],['vercel.app','bot-site']];
+      for(const [k,v] of map)if(h.includes(k))return v;
+      return 'other';
+    }
+  }catch(e){}
+  return null;
+}
+async function trackVisit(){
+  if(ss.get('cb_tracked'))return;
+  const device=isStandalone()?'app':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'mobile':'desktop';
+  const country=await detectCountry();
+  try{await sb.rpc('track_visit',{p_vid:VID,p_country:country,p_device:device,p_source:detectSource()});ss.set('cb_tracked','1')}catch(e){}
+}
+
 /* ---------- BOOT ---------- */
 async function handleAuth(ev,sess){
   if(ev==='TOKEN_REFRESHED')return;
@@ -1228,7 +1314,7 @@ async function boot(){
   render();
   if(!configured){S.loading=false;render();return}
   setTimeout(showChannel,1200);
-  sb.rpc('track_visit',{p_vid:VID}).then(()=>{},()=>{});
+  trackVisit();
   fetch(APK_URL,{method:'HEAD'}).then(r=>{if(r.ok&&!/text\/html/i.test(r.headers.get('content-type')||'')){S.apk=true;render(true)}}).catch(()=>{});
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.installEvt=e;if(S.user)render(true)});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
