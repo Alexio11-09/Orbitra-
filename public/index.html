@@ -581,7 +581,7 @@ create(){
 session(){
   const s=S.sess,rem=Math.max(0,s.target-s.member_count),owner=s.owner_id===S.user.id,mgr=canManage(s);
   const dl=daysLeft(s.expires_at),soon=new Date(s.starts_at)>new Date(),approved=s.moderation==='approved';
-  const open=approved&&!soon&&s.status==='open'&&dl>0&&rem>0,full=s.member_count>=s.target,canDown=s.my_count>0&&full;
+  const open=approved&&!soon&&s.status==='open'&&dl>0&&rem>0,full=s.member_count>=s.target,canDown=owner||(s.my_count>0&&full);
   const ring=(val,max,label,sub,color)=>{const r=34,c=2*Math.PI*r,off=c*(1-(max?Math.min(1,val/max):0));
     return `<div class="card" style="padding:14px 6px;text-align:center"><div style="position:relative;width:84px;height:84px;margin:0 auto"><svg viewBox="0 0 84 84" width="84" height="84" style="transform:rotate(-90deg)"><circle cx="42" cy="42" r="${r}" fill="none" stroke="rgba(148,163,184,.18)" stroke-width="6"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset 1s"/></svg><div style="position:absolute;inset:0;display:grid;place-items:center"><div><b style="font-size:17px">${val}</b><div style="font-size:9px;color:var(--mute);letter-spacing:.08em">${sub}</div></div></div></div><div style="margin-top:8px;font-size:13px;font-weight:600">${label}</div></div>`};
   const selDial=s.dial||'234';
@@ -613,7 +613,7 @@ session(){
   </div>
   <div class="card" style="margin-top:12px">
     <div class="row2"><h3 style="font-size:15px">Download VCF</h3><span class="tag ${canDown?'on':''}">${s.my_count} from you</span></div>
-    <p class="hint">${s.my_count===0?'Only people who uploaded a contact to this session can download it.':!full?`Unlocks when the session is full. ${rem} more to go.`:'Session complete. Your VCF is ready.'}</p>
+    <p class="hint">${owner?'As the creator, you can download everyone collected so far, any time.':s.my_count===0?'Only people who uploaded a contact to this session can download it.':!full?`Unlocks when the session is full. ${rem} more to go.`:'Session complete. Your VCF is ready.'}</p>
     <button class="btn" style="width:100%;margin-top:12px" data-act="download" ${canDown?'':'disabled'}>${canDown?'Download VCF':'Locked'}</button></div>
   <div style="display:grid;gap:10px;margin-top:12px">
     <div class="grid2"><button class="btn ghost" data-act="share">Share link</button><button class="btn ghost" data-act="shareCard">Share image</button></div>
@@ -869,7 +869,7 @@ const FAQ=[
 ['What is Contact Boost?',`Contact Boost is a platform where people join VCF sessions to swap contacts. When everyone saves everyone else’s number, each person’s WhatsApp status is seen by more people.`],
 ['Is it free?',`Yes. Creating an account, creating sessions and joining sessions are all free.`],
 ['How do I get more status views?',`Join a public session or create your own, and upload your contact. When the session is full, download the VCF file and save the contacts to your phone. Everyone in the session does the same, so you all see each other’s statuses.`],
-['Why is my Download button locked?',`Downloads unlock only when the session is full, and only for people who uploaded a contact to that session. If it is locked, check how many contacts are still needed on the session page, and share the link to help it fill faster.`],
+['Why is my Download button locked?',`Downloads unlock only when the session is full, and only for people who uploaded a contact to that session. Session creators can download any time. If it is locked, check how many contacts are still needed on the session page, and share the link to help it fill faster.`],
 ['Who can see the number I upload?',`The other people who contributed to the same session can download the list once it is full. The session owner and platform administrators can also see session contacts for moderation. Your number is never shown in any other session or sold to anyone.`],
 ['Can I remove my number?',`Yes. Go to Profile, then Privacy &amp; data, and choose to remove all your submitted contacts, or delete your account. Note that people who already downloaded a session file keep their copy.`],
 ['Do I need to give my phone number to sign up?',`No. Signing up needs only your name, email and a password. You enter a phone number only when you choose to upload a contact to a session.`],
