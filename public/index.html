@@ -1396,7 +1396,7 @@ async function boot(){
   if(!configured){S.loading=false;render();return}
   setTimeout(showChannel,1200);
   trackVisit();
-  fetch(APK_URL,{method:'HEAD'}).then(r=>{if(r.ok&&!/text\/html/i.test(r.headers.get('content-type')||'')){S.apk=true;render(true)}}).catch(()=>{});
+  fetch(APK_URL,{method:'HEAD'}).then(r=>{if(!isIOS&&r.ok&&!/text\/html/i.test(r.headers.get('content-type')||'')){S.apk=true;render(true)}}).catch(()=>{});
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.installEvt=e;if(S.user)render(true)});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   setInterval(async()=>{if(S.user&&document.visibilityState==='visible'){try{await Promise.all([loadNotifs(),loadProfile()]);updateHeader()}catch{}}},60000);
